@@ -11,7 +11,7 @@ import {
     XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
-import ClaimStatusCard from "../components/communityUsersDashboard/ClaimStatusCard";
+import ClaimStatusCard from "../components/ClaimStatusCard";
 
 const initialDocuments = [
   {

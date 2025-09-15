@@ -1,8 +1,8 @@
-import AssetCharts from '../components/communityUsersDashboard/AssetCharts';
-import ClaimStatusCard from '../components/communityUsersDashboard/ClaimStatusCard';
-import FeedbackForm from '../components/communityUsersDashboard/FeedbackForm';
-import MapViewer from '../components/communityUsersDashboard/MapViewer';
-import SchemeCard from '../components/communityUsersDashboard/SchemeCard';
+import AssetCharts from '../components/AssetCharts';
+import ClaimStatusCard from '../components/ClaimStatusCard';
+import FeedbackForm from '../components/FeedbackForm';
+import MapViewer from '../components/MapViewer';
+import SchemeCard from '../components/SchemeCard';
 
 export default function Dashboard() {
   return (

@@ -1,12 +1,12 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useTheme } from "../../context/theme-provider";
-import { Button } from "../ui/button";
+import { Button } from "../../components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
+} from "../../components/ui/dropdown-menu";
+import { useTheme } from "../../context/theme-provider";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
