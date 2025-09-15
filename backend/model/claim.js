@@ -4,6 +4,7 @@ const ClaimSchema = new mongoose.Schema({
   claimType: { type: String, enum: ["Individual", "Community"], required: true },
   forestLandArea: { type: Number, required: true }, // in hectares
   landCoordinates: [{ lat: Number, lng: Number }], // geo points
+  frapattaid:{type:String,unique:true},
   rightsRequested: [
     {
       type: String,

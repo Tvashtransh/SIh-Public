@@ -4,12 +4,23 @@ const bcrypt = require("bcryptjs");
 
 module.exports.Signup = async (req, res, next) => {
   try {
-    const { name,aadhaarNumber,contactNumber,gender, tribeCategory} = req.body;
+    const { name,aadhaarNumber,contactNumber,gender,password,email, tribeCategory,village,family} = req.body;
     const existingClaimant = await Claimant.findOne({ aadhaarNumber});
     if (existingClaimant) {
       return res.json({ message: "User already exists" });
     }
-    const claimant = await Claimant.create({ name,aadhaarNumber,contactNumber,gender, tribeCategory});
+ const hashedPassword = await bcrypt.hash(password, 10);
+
+  const claimant =   await Claimant.create({
+      name,
+      contactNumber,
+      password: hashedPassword,
+      gender,
+      email,
+      tribeCategory,
+      village,
+      aadhaarNumber,family
+    });
     const token = createSecretToken(claimant._id);
     res.cookie("token", token, {
       withCredentials: true,
@@ -27,17 +38,16 @@ module.exports.Signup = async (req, res, next) => {
 
 module.exports.Login = async (req, res, next) => {
   try {
-    const { contactNumber, aadhaarNumber } = req.body;
-      if(!contactNumber || !aadhaarNumber ){
+    const {  aadhaarNumber,password } = req.body;
+      if(!password || !aadhaarNumber ){
       return res.json({message:'All fields are required'})
     }
-    const claimant = await Claimant.findOne({ contactNumber });
+    const claimant = await Claimant.findOne({ aadhaarNumber });
     if (!claimant) {
       return res.json({ message: "claimant not found", success: false });
     }   
-    console.log(aadhaarNumber);
-    console.log(claimant.aadhaarNumber);
-    const isMatch = await bcrypt.compare(aadhaarNumber, claimant.aadhaarNumber);
+
+    const isMatch = await bcrypt.compare(password, claimant.password);
     if (!isMatch) {
       return res.json({ message: "Invalid credentials", success: false,isMatch });
     }   
