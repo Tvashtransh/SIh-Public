@@ -18,12 +18,11 @@ async function getNextPattaId() {
 // Create a new claim (with claimant auto-handling)
 module.exports.createClaim = async (req, res) => {
   try {
-    const { aadhaarNumber, claimType,forestLandArea } = req.body;
+    const { claimType,forestLandArea } = req.body;
 
     // 1. Check if claimant already exists by Aadhaar
     const pattaId = await getNextPattaId();
-    let claimant = await Claimant.findOne({ aadhaarNumber: aadhaarNumber });
-
+    let claimant = await Claimant.findOne({ _id:req.user.id });
     // 2. If not, create new claimant
     if (!claimant) {
       res.status(403).json({error:"claim cannot be created"});
