@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const bcrypt= require('bcryptjs');
 const FamilyMemberSchema = new mongoose.Schema({
   name: String,
   age: Number,
@@ -31,7 +33,15 @@ const ClaimantSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
-export const Claimant = mongoose.model("Claimant", ClaimantSchema);
+ClaimantSchema.pre("save", async function (next) {
+  this.aadhaarNumber = await bcrypt.hash(this.aadhaarNumber, 12);
+  next();
+});
+
+
+
+
+module.exports  = mongoose.model("Claimant", ClaimantSchema);
 
 
 
