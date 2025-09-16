@@ -1,9 +1,10 @@
 const express = require('express');
 const Router = express.Router();
 const {Signup,Login}  = require("../controller/Auth");
-const {createClaim} = require("../controller/claim");
+const upload = require("../middlewares/upload");
+const {createClaim,fileupload} = require("../controller/claim");
 const verify = require('../middlewares/verifyclaimant');
-
+Router.post("/claim/upload-patta", upload.single("patta"),fileupload); 
 Router.post('/create-claim',verify,createClaim);
 Router.post('/claimant/register',Signup);
 Router.post('/claimant/login',Login);

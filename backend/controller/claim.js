@@ -48,3 +48,35 @@ module.exports.createClaim = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+module.exports.fileupload = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+
+    const filePath = req.file.path;
+
+    // 👉 Call OCR service (replace with actual API call)
+    // Example:
+    // const ocrResponse = await axios.post("http://ocr-service/extract", { filePath });
+    
+    // Mock data for now
+    const ocrResponse = {
+      claimantName: "Raghav",
+      village: "Indore",
+      surveyNumber: "12345",
+      landArea: "2.5 Acres"
+    };
+
+    // 👉 IMPORTANT: Don't save to DB here
+    res.status(200).json({
+      message: "Patta uploaded & data extracted",
+      extractedData: ocrResponse,
+      filePath: filePath // optional: if frontend needs to show uploaded file
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error", error });
+  }
+};
+
