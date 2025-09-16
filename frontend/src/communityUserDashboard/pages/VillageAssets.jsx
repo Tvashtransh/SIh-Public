@@ -1,14 +1,14 @@
 import {
-  ChartBarIcon,
-  FunnelIcon,
-  HomeIcon,
-  MagnifyingGlassIcon,
-  MapIcon,
-  TableCellsIcon
+    ChartBarIcon,
+    FunnelIcon,
+    HomeIcon,
+    MagnifyingGlassIcon,
+    MapIcon,
+    TableCellsIcon
 } from '@heroicons/react/24/outline';
 import { useState } from 'react';
-import AssetCharts from '../components/communityUsersDashboard/AssetCharts';
-import MapViewer from '../components/communityUsersDashboard/MapViewer';
+import AssetCharts from '../components/AssetCharts';
+import MapViewer from '../components/MapViewer';
 
 const villageStats = [
   {

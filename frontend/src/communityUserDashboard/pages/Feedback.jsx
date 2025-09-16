@@ -1,6 +1,6 @@
 import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, XCircleIcon } from '@heroicons/react/24/outline';
 import { useEffect, useState } from 'react';
-import FeedbackForm from '../components/communityUsersDashboard/FeedbackForm';
+import FeedbackForm from '../components/FeedbackForm';
 
 const feedbackTypes = [
   {

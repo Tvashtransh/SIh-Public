@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Button } from "../ui/button";
+import { Button } from "../../components/ui/button";
 import {
     Sheet,
     SheetContent,
@@ -7,7 +7,7 @@ import {
     SheetHeader,
     SheetTitle,
     SheetTrigger,
-} from "../ui/sheet";
+} from "../../components/ui/sheet";
 
 export default function Modal({
   trigger,

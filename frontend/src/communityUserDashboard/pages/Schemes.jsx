@@ -8,7 +8,7 @@ import {
     XMarkIcon
 } from '@heroicons/react/24/outline';
 import { useState } from 'react';
-import SchemeCard from '../components/communityUsersDashboard/SchemeCard';
+import SchemeCard from '../components/SchemeCard';
 
 export default function Schemes() {
   const [filters, setFilters] = useState({

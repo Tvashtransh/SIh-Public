@@ -169,3 +169,16 @@ vite.config.ts.timestamp-*
 
 # React specific
 # (No specific files needed beyond general Node.js patterns)
+
+
+node_modules/
+
+# Ignore backend folder completely
+backend/
+backend
+# Ignore ailml folder completely
+ai-ml
+
+# Optional: ignore environment and log files
+.env
+*.log
