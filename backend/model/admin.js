@@ -1,5 +1,5 @@
-import mongoose from "mongoose";
-import bcrypt from "bcrypt";
+const mongoose = require("mongoose");
+const bcryptjs = require("bcryptjs");
 
 // Admin / Official schema
 const AdminSchema = new mongoose.Schema({
@@ -30,7 +30,7 @@ const AdminSchema = new mongoose.Schema({
 // Hash password before saving
 AdminSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
-  this.password = await bcrypt.hash(this.password, 10);
+  this.password = await bcryptjs.hash(this.password, 10);
   next();
 });
 
@@ -39,5 +39,5 @@ AdminSchema.methods.comparePassword = async function (candidatePassword) {
   return await bcryptjs.compare(candidatePassword, this.password);
 };
 
-export const Admin = mongoose.model("Admin", AdminSchema);
+module.exports.Admin = mongoose.model("Admin", AdminSchema);
 
