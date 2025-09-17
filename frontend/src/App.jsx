@@ -16,7 +16,7 @@ import AuthModule from './components/AuthModule';
 import BlockOfficerDashboard from './components/blockOfficer/BlockOfficerDashboard';
 import DistrictOfficerDashboard from './components/districtOfficer/DistrictOfficerDashboard';
 import FloatingChatbot from './components/FloatingChatbot';
-import HomePage from './components/HomePage';
+import HomePage from './homepage/HomePage';
 import GramSabhaDashboard from './pages/gramSabhaDashboard/Dashboard';
 
 function AppContent() {
@@ -47,8 +47,8 @@ function AppContent() {
   const isGramSabhaRoute = location.pathname === '/gram-sabha-dashboard';
   const isBlockOfficerRoute = location.pathname === '/block-officer-dashboard';
   const isDistrictOfficerRoute = location.pathname === '/district-officer-dashboard';
-  const isHomePageRoute = location.pathname === '/';
   const isAuthRoute = location.pathname === '/auth';
+  const isHomeRoute = location.pathname === '/';
 
   // If we're on the Gram Sabha Dashboard, render it directly without the community layout
   if (isGramSabhaRoute) {
@@ -80,21 +80,21 @@ function AppContent() {
     );
   }
 
-  // If we're on the Home Page, render it directly without the community layout
-  if (isHomePageRoute) {
-    return (
-      <>
-        <HomePage />
-        <FloatingChatbot />
-      </>
-    );
-  }
-
   // If we're on the Auth Page, render it directly without the community layout
   if (isAuthRoute) {
     return (
       <>
         <AuthModule />
+        <FloatingChatbot />
+      </>
+    );
+  }
+
+  // If we're on the Home Page, render it directly without the community layout
+  if (isHomeRoute) {
+    return (
+      <>
+        <HomePage />
         <FloatingChatbot />
       </>
     );
