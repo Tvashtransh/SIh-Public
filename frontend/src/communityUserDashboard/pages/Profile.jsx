@@ -10,25 +10,26 @@ import {
     UserIcon,
     XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const initialUserProfile = {
-  name: "Ramesh Kumar",
-  email: "ramesh.kumar@example.com",
-  phone: "+91 98765 43210",
-  fraId: "FRA-2025-001",
-  village: "Chandrapur",
-  district: "Gondia",
-  state: "Maharashtra",
-  dateOfBirth: "1985-03-15",
-  gender: "Male",
-  occupation: "Farmer",
-  joinDate: "2024-01-15",
+  name: "",
+  email: "",
+  phone: "",
+  fraId: "",
+  village: "",
+  district: "",
+  state: "",
+  dateOfBirth: "",
+  gender: "",
+  occupation: "",
+  joinDate: "",
   profileImage: null,
 };
 
 export default function Profile() {
   const [userProfile, setUserProfile] = useState(initialUserProfile);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [editForm, setEditForm] = useState(initialUserProfile);
@@ -40,6 +41,45 @@ export default function Profile() {
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
 
+  // Fetch user profile data
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      try {
+        setIsLoadingProfile(true);
+        const response = await fetch('/api/claimant/profile', {
+          credentials: 'include'
+        });
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          setUserProfile({
+            name: data.claimant.name || '',
+            email: data.claimant.email || '',
+            phone: data.claimant.contactNumber || '',
+            fraId: data.claimant.fraId || '',
+            village: data.claimant.village || '',
+            district: data.claimant.district || '',
+            state: data.claimant.state || '',
+            dateOfBirth: data.claimant.dateOfBirth || '',
+            gender: data.claimant.gender || '',
+            occupation: data.claimant.occupation || '',
+            joinDate: data.claimant.joinDate || '',
+            profileImage: null
+          });
+        } else {
+          setMessage({ type: "error", text: "Failed to load profile data" });
+        }
+      } catch (error) {
+        console.error('Error fetching profile:', error);
+        setMessage({ type: "error", text: "Error loading profile data" });
+      } finally {
+        setIsLoadingProfile(false);
+      }
+    };
+
+    fetchUserProfile();
+  }, []);
+
   // Handle profile edit
   const handleEditProfile = () => {
     setEditForm(userProfile);
@@ -50,14 +90,57 @@ export default function Profile() {
   const handleSaveProfile = async () => {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setUserProfile(editForm);
-      setIsEditModalOpen(false);
-      setMessage({ type: "success", text: "Profile updated successfully!" });
-      setTimeout(() => setMessage({ type: "", text: "" }), 3000);
+      const response = await fetch('/api/claimant/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: editForm.name,
+          email: editForm.email,
+          contactNumber: editForm.phone,
+          village: editForm.village,
+          district: editForm.district,
+          state: editForm.state,
+          dateOfBirth: editForm.dateOfBirth,
+          gender: editForm.gender,
+          occupation: editForm.occupation,
+          address: editForm.address || '',
+          gramPanchayat: editForm.gramPanchayat || '',
+          tehsil: editForm.tehsil || '',
+          tribeCategory: editForm.tribeCategory || '',
+          spouseName: editForm.spouseName || '',
+          fatherOrMotherName: editForm.fatherOrMotherName || ''
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setUserProfile({
+          name: data.claimant.name || '',
+          email: data.claimant.email || '',
+          phone: data.claimant.contactNumber || '',
+          fraId: data.claimant.fraId || '',
+          village: data.claimant.village || '',
+          district: data.claimant.district || '',
+          state: data.claimant.state || '',
+          dateOfBirth: data.claimant.dateOfBirth || '',
+          gender: data.claimant.gender || '',
+          occupation: data.claimant.occupation || '',
+          joinDate: data.claimant.joinDate || '',
+          profileImage: null
+        });
+        setIsEditModalOpen(false);
+        setMessage({ type: "success", text: "Profile updated successfully!" });
+        setTimeout(() => setMessage({ type: "", text: "" }), 3000);
+      } else {
+        setMessage({ type: "error", text: data.message || "Failed to update profile" });
+      }
     } catch (error) {
-      setMessage({ type: "error", text: "Failed to update profile. Please try again." });
+      console.error('Error updating profile:', error);
+      setMessage({ type: "error", text: "Error updating profile. Please try again." });
     } finally {
       setIsLoading(false);
     }
@@ -150,10 +233,10 @@ export default function Profile() {
 
               {/* Basic Info */}
               <h2 className="text-xl font-bold text-fra-font mb-1">
-                {userProfile.name}
+                {isLoadingProfile ? 'Loading...' : userProfile.name || 'User Name'}
               </h2>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                FRA ID: {userProfile.fraId}
+                FRA ID: {isLoadingProfile ? 'Loading...' : userProfile.fraId || 'Not assigned yet'}
               </p>
               <div className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
                 Active Member
@@ -184,81 +267,88 @@ export default function Profile() {
               <h2 className="text-lg font-semibold">Personal Information</h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <div className="flex items-center space-x-3">
-                  <UserIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Full Name</p>
-                    <p className="font-medium text-fra-font">{userProfile.name}</p>
+            {isLoadingProfile ? (
+              <div className="text-center py-8">
+                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-bg-heading"></div>
+                <p className="text-sm text-gray-500 mt-2">Loading profile information...</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <div className="flex items-center space-x-3">
+                    <UserIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">Full Name</p>
+                      <p className="font-medium text-fra-font">{userProfile.name || 'Not provided'}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-3">
+                    <EnvelopeIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">Email Address</p>
+                      <p className="font-medium text-fra-font">{userProfile.email || 'Not provided'}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-3">
+                    <PhoneIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600">Phone Number</p>
+                      <p className="font-medium text-fra-font">{userProfile.phone || 'Not provided'}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-3">
+                    <CalendarIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">Date of Birth</p>
+                      <p className="font-medium text-fra-font">
+                        {userProfile.dateOfBirth ? new Date(userProfile.dateOfBirth).toLocaleDateString('en-IN', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        }) : 'Not provided'}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-3">
-                  <EnvelopeIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Email Address</p>
-                    <p className="font-medium text-fra-font">{userProfile.email}</p>
+                <div className="space-y-4">
+                  <div className="flex items-center space-x-3">
+                    <MapPinIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600">Village</p>
+                      <p className="font-medium text-fra-font">{userProfile.village || 'Not provided'}</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center space-x-3">
-                  <PhoneIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600">Phone Number</p>
-                    <p className="font-medium text-fra-font">{userProfile.phone}</p>
+                  <div className="flex items-center space-x-3">
+                    <MapPinIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">District</p>
+                      <p className="font-medium text-fra-font">{userProfile.district || 'Not provided'}</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center space-x-3">
-                  <CalendarIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Date of Birth</p>
-                    <p className="font-medium text-fra-font">
-                      {new Date(userProfile.dateOfBirth).toLocaleDateString('en-IN', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
-                    </p>
+                  <div className="flex items-center space-x-3">
+                    <MapPinIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">State</p>
+                      <p className="font-medium text-fra-font">{userProfile.state || 'Not provided'}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-3">
+                    <UserIcon className="h-5 w-5 text-bg-heading" />
+                    <div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">Occupation</p>
+                      <p className="font-medium text-fra-font">{userProfile.occupation || 'Not provided'}</p>
+                    </div>
                   </div>
                 </div>
               </div>
-
-              <div className="space-y-4">
-                <div className="flex items-center space-x-3">
-                  <MapPinIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600">Village</p>
-                    <p className="font-medium text-fra-font">{userProfile.village}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <MapPinIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">District</p>
-                    <p className="font-medium text-fra-font">{userProfile.district}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <MapPinIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">State</p>
-                    <p className="font-medium text-fra-font">{userProfile.state}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <UserIcon className="h-5 w-5 text-bg-heading" />
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Occupation</p>
-                    <p className="font-medium text-fra-font">{userProfile.occupation}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Account Information */}
@@ -267,42 +357,49 @@ export default function Profile() {
               <h2 className="text-lg font-semibold">Account Information</h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">FRA ID</p>
-                <p className="font-medium text-fra-font font-mono">{userProfile.fraId}</p>
+            {isLoadingProfile ? (
+              <div className="text-center py-4">
+                <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-bg-heading"></div>
+                <p className="text-sm text-gray-500 mt-2">Loading account information...</p>
               </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">FRA ID</p>
+                  <p className="font-medium text-fra-font font-mono">{userProfile.fraId || 'Not assigned yet'}</p>
+                </div>
 
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Member Since</p>
-                <p className="font-medium text-fra-font">
-                  {new Date(userProfile.joinDate).toLocaleDateString('en-IN', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                  })}
-                </p>
-              </div>
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Member Since</p>
+                  <p className="font-medium text-fra-font">
+                    {userProfile.joinDate ? new Date(userProfile.joinDate).toLocaleDateString('en-IN', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    }) : 'Not available'}
+                  </p>
+                </div>
 
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Account Status</p>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                  Active
-                </span>
-              </div>
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Account Status</p>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                    Active
+                  </span>
+                </div>
 
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Last Login</p>
-                <p className="font-medium text-fra-font">
-                  {new Date().toLocaleDateString('en-IN', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric'
-                  })}
-                </p>
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Last Login</p>
+                  <p className="font-medium text-fra-font">
+                    {new Date().toLocaleDateString('en-IN', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric'
+                    })}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Action Buttons */}

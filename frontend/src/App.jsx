@@ -18,6 +18,9 @@ import DistrictOfficerDashboard from './components/districtOfficer/DistrictOffic
 import FloatingChatbot from './components/FloatingChatbot';
 import HomePage from './homepage/HomePage';
 import GramSabhaDashboard from './pages/gramSabhaDashboard/Dashboard';
+import SubdivisionDashboard from './pages/subdivisionDashboard/Dashboard';
+import SubdivisionClaimManagement from './pages/subdivisionDashboard/ClaimManagement';
+import SubdivisionLogin from './pages/SubdivisionLogin';
 
 function AppContent() {
   const location = useLocation();
@@ -47,6 +50,8 @@ function AppContent() {
   const isGramSabhaRoute = location.pathname === '/gram-sabha-dashboard';
   const isBlockOfficerRoute = location.pathname === '/block-officer-dashboard';
   const isDistrictOfficerRoute = location.pathname === '/district-officer-dashboard';
+  const isSubdivisionRoute = location.pathname.startsWith('/subdivision-dashboard');
+  const isSubdivisionLoginRoute = location.pathname === '/subdivision-login';
   const isAuthRoute = location.pathname === '/auth';
   const isHomeRoute = location.pathname === '/';
 
@@ -75,6 +80,26 @@ function AppContent() {
     return (
       <>
         <DistrictOfficerDashboard />
+        <FloatingChatbot />
+      </>
+    );
+  }
+
+  // If we're on the Subdivision Dashboard, render it directly without the community layout
+  if (isSubdivisionRoute) {
+    return (
+      <>
+        <SubdivisionDashboard />
+        <FloatingChatbot />
+      </>
+    );
+  }
+
+  // If we're on the Subdivision Login, render it directly without the community layout
+  if (isSubdivisionLoginRoute) {
+    return (
+      <>
+        <SubdivisionLogin />
         <FloatingChatbot />
       </>
     );

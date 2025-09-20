@@ -1,17 +1,62 @@
 import { motion } from 'framer-motion';
 import { Bell, Key, Palette, Save, Settings, Shield, User } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const SettingsPage = () => {
   const [activeTab, setActiveTab] = useState('profile');
   const [profileData, setProfileData] = useState({
-    name: 'Officer Sharma',
-    email: 'sharma.forest@gov.in',
-    phone: '+91 9876543210',
-    designation: 'Gram Sabha Officer',
-    village: 'Bamboo Village',
-    district: 'Forest District'
+    name: '',
+    email: '',
+    contactNumber: '',
+    gramPanchayatName: 'Loading...',
+    gpCode: 'Loading...',
+    subdivision: 'Loading...',
+    district: 'Loading...',
+    village: '',
+    villages: [],
+    gramSabhaId: 'Loading...'
   });
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileSuccess, setProfileSuccess] = useState('');
+
+  // Fetch Gram Panchayat profile data
+  useEffect(() => {
+    const fetchGramPanchayatProfile = async () => {
+      try {
+        setIsLoadingProfile(true);
+        const response = await fetch('/api/gs/profile', {
+          credentials: 'include'
+        });
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          setProfileData({
+            name: data.officer.name || '',
+            email: data.officer.email || '',
+            contactNumber: data.officer.contactNumber || '',
+            gramPanchayatName: data.officer.gpName,
+            gpCode: data.officer.gpCode,
+            subdivision: data.officer.subdivision,
+            district: data.officer.district,
+            village: data.officer.village || '',
+            villages: data.officer.villages || [],
+            gramSabhaId: data.officer.gramSabhaId
+          });
+        } else {
+          console.error('Failed to fetch Gram Panchayat profile:', data.message);
+        }
+      } catch (error) {
+        console.error('Error fetching Gram Panchayat profile:', error);
+      } finally {
+        setIsLoadingProfile(false);
+      }
+    };
+
+    fetchGramPanchayatProfile();
+  }, []);
 
   const [notificationSettings, setNotificationSettings] = useState({
     emailNotifications: true,
@@ -30,6 +75,72 @@ const SettingsPage = () => {
     autoSave: true,
     twoFactorAuth: false
   });
+
+  // Profile update handlers
+  const handleProfileEdit = () => {
+    setIsEditingProfile(true);
+    setProfileError('');
+    setProfileSuccess('');
+  };
+
+  const handleProfileCancel = () => {
+    setIsEditingProfile(false);
+    setProfileError('');
+    setProfileSuccess('');
+    // Reload profile data to reset any changes
+    fetchGramPanchayatProfile();
+  };
+
+  const handleProfileChange = (field, value) => {
+    setProfileData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleProfileSave = async () => {
+    try {
+      setIsSavingProfile(true);
+      setProfileError('');
+      setProfileSuccess('');
+
+      const response = await fetch('/api/gs/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: profileData.name,
+          email: profileData.email,
+          contactNumber: profileData.contactNumber,
+          assignedVillage: profileData.village
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setProfileSuccess('Profile updated successfully!');
+        setIsEditingProfile(false);
+        // Update profile data with response
+        setProfileData(prev => ({
+          ...prev,
+          name: data.officer.name,
+          email: data.officer.email,
+          contactNumber: data.officer.contactNumber,
+          village: data.officer.village
+        }));
+      } else {
+        setProfileError(data.message || 'Failed to update profile');
+      }
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      setProfileError('Error updating profile. Please try again.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -83,7 +194,7 @@ const SettingsPage = () => {
       <motion.div variants={sectionVariants} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-[#044e2b]">Settings</h1>
-          <p className="text-[#044e2b] opacity-80 mt-1">Manage your account and system preferences</p>
+          <p className="text-[#044e2b] opacity-80 mt-1">Manage Gram Panchayat information and system preferences</p>
         </div>
         <motion.button
           whileHover={{ scale: 1.05 }}
@@ -128,69 +239,182 @@ const SettingsPage = () => {
               animate={{ opacity: 1, y: 0 }}
               className="space-y-6"
             >
-              <h2 className="text-2xl font-bold text-[#044e2b] mb-6">Profile Information</h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
-                  <input
-                    type="text"
-                    value={profileData.name}
-                    onChange={(e) => handleProfileUpdate('name', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
-                  <input
-                    type="email"
-                    value={profileData.email}
-                    onChange={(e) => handleProfileUpdate('email', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
-                  <input
-                    type="tel"
-                    value={profileData.phone}
-                    onChange={(e) => handleProfileUpdate('phone', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Designation</label>
-                  <input
-                    type="text"
-                    value={profileData.designation}
-                    onChange={(e) => handleProfileUpdate('designation', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Village</label>
-                  <input
-                    type="text"
-                    value={profileData.village}
-                    onChange={(e) => handleProfileUpdate('village', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
-                  <input
-                    type="text"
-                    value={profileData.district}
-                    onChange={(e) => handleProfileUpdate('district', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-                  />
-                </div>
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-[#044e2b]">Profile Information</h2>
+                {!isEditingProfile && !isLoadingProfile && (
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={handleProfileEdit}
+                    className="bg-[#044e2b] text-[#d4c5a9] px-4 py-2 rounded-lg font-semibold flex items-center gap-2 hover:bg-[#0a5a35] transition-colors"
+                  >
+                    <User className="h-4 w-4" />
+                    Edit Profile
+                  </motion.button>
+                )}
               </div>
+
+              {/* Success/Error Messages */}
+              {profileSuccess && (
+                <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <p className="text-green-800 text-sm">{profileSuccess}</p>
+                </div>
+              )}
+              {profileError && (
+                <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-red-800 text-sm">{profileError}</p>
+                </div>
+              )}
+
+              {isLoadingProfile ? (
+                <div className="text-center py-8">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#044e2b]"></div>
+                  <p className="text-sm text-gray-500 mt-2">Loading profile information...</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Personal Information Section */}
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#044e2b] mb-4">Personal Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
+                        <input
+                          type="text"
+                          value={profileData.name}
+                          onChange={(e) => handleProfileChange('name', e.target.value)}
+                          disabled={!isEditingProfile}
+                          className={`w-full px-4 py-3 border border-gray-300 rounded-lg ${
+                            isEditingProfile 
+                              ? 'bg-white text-gray-900 focus:ring-2 focus:ring-[#044e2b] focus:border-transparent' 
+                              : 'bg-gray-50 text-gray-700'
+                          }`}
+                          placeholder="Enter your full name"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Email Address *</label>
+                        <input
+                          type="email"
+                          value={profileData.email}
+                          onChange={(e) => handleProfileChange('email', e.target.value)}
+                          disabled={!isEditingProfile}
+                          className={`w-full px-4 py-3 border border-gray-300 rounded-lg ${
+                            isEditingProfile 
+                              ? 'bg-white text-gray-900 focus:ring-2 focus:ring-[#044e2b] focus:border-transparent' 
+                              : 'bg-gray-50 text-gray-700'
+                          }`}
+                          placeholder="Enter your email address"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Contact Number</label>
+                        <input
+                          type="tel"
+                          value={profileData.contactNumber}
+                          onChange={(e) => handleProfileChange('contactNumber', e.target.value)}
+                          disabled={!isEditingProfile}
+                          className={`w-full px-4 py-3 border border-gray-300 rounded-lg ${
+                            isEditingProfile 
+                              ? 'bg-white text-gray-900 focus:ring-2 focus:ring-[#044e2b] focus:border-transparent' 
+                              : 'bg-gray-50 text-gray-700'
+                          }`}
+                          placeholder="Enter your contact number"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Assigned Village</label>
+                        <input
+                          type="text"
+                          value={profileData.village}
+                          onChange={(e) => handleProfileChange('village', e.target.value)}
+                          disabled={!isEditingProfile}
+                          className={`w-full px-4 py-3 border border-gray-300 rounded-lg ${
+                            isEditingProfile 
+                              ? 'bg-white text-gray-900 focus:ring-2 focus:ring-[#044e2b] focus:border-transparent' 
+                              : 'bg-gray-50 text-gray-700'
+                          }`}
+                          placeholder="Enter assigned village"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Jurisdiction Information Section */}
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#044e2b] mb-4">Jurisdiction Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Gram Panchayat Name</label>
+                        <input
+                          type="text"
+                          value={profileData.gramPanchayatName}
+                          readOnly
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">GP Code</label>
+                        <input
+                          type="text"
+                          value={profileData.gpCode}
+                          readOnly
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Subdivision</label>
+                        <input
+                          type="text"
+                          value={profileData.subdivision}
+                          readOnly
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+                        <input
+                          type="text"
+                          value={profileData.district}
+                          readOnly
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  {isEditingProfile && (
+                    <div className="flex gap-3 pt-4 border-t border-gray-200">
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={handleProfileSave}
+                        disabled={isSavingProfile || !profileData.name || !profileData.email}
+                        className="bg-[#044e2b] text-[#d4c5a9] px-6 py-3 rounded-lg font-semibold flex items-center gap-2 hover:bg-[#0a5a35] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Save className="h-4 w-4" />
+                        {isSavingProfile ? 'Saving...' : 'Save Changes'}
+                      </motion.button>
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={handleProfileCancel}
+                        disabled={isSavingProfile}
+                        className="px-6 py-3 border border-gray-300 rounded-lg font-semibold hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Cancel
+                      </motion.button>
+                    </div>
+                  )}
+                </div>
+              )}
             </motion.div>
           )}
 

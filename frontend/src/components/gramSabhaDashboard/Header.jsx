@@ -7,27 +7,46 @@ import {
     Search,
     User
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import NotificationBell from './NotificationBell';
 
 const Header = ({ onMenuClick }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [language, setLanguage] = useState('en');
-
-  const notifications = [
-    { id: 1, title: 'New Claim Submitted', message: 'A new forest rights claim has been submitted in Village A', time: '2 min ago', unread: true },
-    { id: 2, title: 'Document Verification', message: 'Documents for Claim #1234 require verification', time: '15 min ago', unread: true },
-    { id: 3, title: 'Meeting Scheduled', message: 'Gram Sabha meeting scheduled for tomorrow', time: '1 hour ago', unread: false },
-  ];
-
-  const unreadCount = notifications.filter(n => n.unread).length;
+  const [officerData, setOfficerData] = useState(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
   const languages = [
     { code: 'en', name: 'English', flag: '🇺🇸' },
     { code: 'hi', name: 'हिंदी', flag: '🇮🇳' },
     { code: 'mr', name: 'मराठी', flag: '🇮🇳' },
   ];
+
+  // Fetch officer profile data
+  useEffect(() => {
+    const fetchOfficerProfile = async () => {
+      try {
+        setIsLoadingProfile(true);
+        const response = await fetch('/api/gs/profile', {
+          credentials: 'include'
+        });
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          setOfficerData(data.officer);
+        } else {
+          console.error('Failed to fetch officer profile:', data.message);
+        }
+      } catch (error) {
+        console.error('Error fetching officer profile:', error);
+      } finally {
+        setIsLoadingProfile(false);
+      }
+    };
+
+    fetchOfficerProfile();
+  }, []);
 
   return (
     <header className="bg-[#044e2b] shadow-lg border-b border-[#d4c5a9]">
@@ -82,54 +101,8 @@ const Header = ({ onMenuClick }) => {
             </button>
 
             {/* Notifications */}
-            <div className="relative">
-              <button
-                onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-lg bg-[#d4c5a9] text-[#044e2b] hover:bg-[#e8d5b7]"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Notifications Dropdown */}
-              {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-[#d4c5a9] z-50">
-                  <div className="bg-[#044e2b] p-3">
-                    <h3 className="text-sm font-bold text-[#d4c5a9]">
-                      Notifications
-                    </h3>
-                  </div>
-                  <div className="max-h-64 overflow-y-auto">
-                    {notifications.map((notification) => (
-                      <div
-                        key={notification.id}
-                        className="p-3 border-b border-[#d4c5a9] hover:bg-gray-50"
-                      >
-                        <div className="flex items-start space-x-3">
-                          <div className={`w-2 h-2 rounded-full mt-2 ${
-                            notification.unread ? 'bg-[#044e2b]' : 'bg-gray-400'
-                          }`} />
-                          <div className="flex-1">
-                            <h4 className="text-sm font-semibold text-[#044e2b]">
-                              {notification.title}
-                            </h4>
-                            <p className="text-xs text-gray-600">
-                              {notification.message}
-                            </p>
-                            <p className="text-xs text-[#044e2b] opacity-70">
-                              {notification.time}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <div className="p-2 rounded-lg bg-[#d4c5a9] text-[#044e2b] hover:bg-[#e8d5b7]">
+              <NotificationBell />
             </div>
 
             {/* Profile Dropdown */}
@@ -143,7 +116,7 @@ const Header = ({ onMenuClick }) => {
                 </div>
                 <div className="hidden md:block text-left">
                   <p className="text-sm font-bold text-[#044e2b]">
-                    Officer Sharma
+                    {isLoadingProfile ? 'Loading...' : officerData ? `${officerData.gpName} Officer` : 'Gram Sabha Officer'}
                   </p>
                 </div>
                 <ChevronDown className="h-4 w-4 text-[#044e2b]" />
@@ -151,11 +124,18 @@ const Header = ({ onMenuClick }) => {
 
               {/* Profile Menu */}
               {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-[#d4c5a9] z-50">
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-[#d4c5a9] z-50">
                   <div className="bg-[#044e2b] p-3">
                     <p className="text-sm font-bold text-[#d4c5a9]">
-                      Officer Sharma
+                      {isLoadingProfile ? 'Loading...' : officerData ? `${officerData.name || officerData.gpName} Officer` : 'Gram Sabha Officer'}
                     </p>
+                    {officerData && (
+                      <div className="mt-2 text-xs text-[#d4c5a9] opacity-80">
+                        <p>GP Code: {officerData.gpCode}</p>
+                        <p>Subdivision: {officerData.subdivision}</p>
+                        <p>District: {officerData.district}</p>
+                      </div>
+                    )}
                   </div>
                   <div className="py-2">
                     <button className="w-full text-left px-4 py-2 text-sm text-[#044e2b] hover:bg-gray-50">

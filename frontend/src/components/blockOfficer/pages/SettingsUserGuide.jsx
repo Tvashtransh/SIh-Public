@@ -16,11 +16,13 @@ import {
     User,
     Video
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const SettingsUserGuide = () => {
   const [activeTab, setActiveTab] = useState('profile');
   const [theme, setTheme] = useState('light');
+  const [subdivisionOfficer, setSubdivisionOfficer] = useState(null);
+  const [gramPanchayats, setGramPanchayats] = useState([]);
   const [notifications, setNotifications] = useState({
     email: true,
     sms: false,
@@ -29,6 +31,74 @@ const SettingsUserGuide = () => {
     reports: true,
     system: false
   });
+
+  // Fetch subdivision officer profile
+  useEffect(() => {
+    const fetchOfficerProfile = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/block-officer/profile', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            setSubdivisionOfficer(data.officer);
+            
+            // Set Gram Panchayats based on subdivision
+            if (data.officer.districtId === 'PHN001') {
+              // Phanda subdivision - 77 villages
+              setGramPanchayats([
+                'ACHARPURA', 'ADAMPUR CHAWANI', 'AGARIYA', 'AMJHARA', 'AMLA', 'AMONI', 
+                'AMRAVAT KALAN', 'ARWALIYA', 'BADGAON', 'BAGDUNA', 'BAGSI', 'BAHRAWAL',
+                'BAIRAGARH', 'BAJRANGGARH', 'BAKANER', 'BAMHANI', 'BAMHORI KALAN',
+                'BAMHORI KHURD', 'BARKHEDA YAKUB', 'BARKHEDI ABDULLA', 'BARKHEDI KALAN',
+                'BARKHEDI KHURD', 'BARODIYA', 'BHAINSODA', 'BHAISONDA', 'BHANPUR',
+                'BHARATPUR', 'BHOJPUR', 'BIJASAN', 'BILKISGANJ', 'CHIKLOD', 'DHAMARRA',
+                'DHANAURA', 'DHANORA', 'DHOBI KHEDA', 'DUDHIYA', 'FATEHGARH', 'GINNOR',
+                'GOPALPUR', 'GUNGA', 'HATHAIKHEDA', 'ITARSI', 'JAMUNIA', 'KACHNARIYA',
+                'KALIASOT', 'KALYANPUR', 'KANADIA', 'KANHA', 'KAROND', 'KHAIRI',
+                'KHAJURI KALAN', 'KHAJURI KHURD', 'KOLAR', 'KOTRA', 'LALGHATI',
+                'MACHHLISHAHR', 'MANDIDEEP', 'MENDORI', 'MISROD', 'MUBARAKPUR',
+                'NARELA', 'NEELBAD', 'OBEDULLAGANJ', 'PACHAMA', 'PANCHSHEEL NAGAR',
+                'PHANDA', 'RATIBAD', 'RICHHAI', 'SALAMATPUR', 'SEHORE', 'SEMRA KALAN',
+                'SEMRA KHURD', 'SHAHPURA', 'SUKHI SEWANIYA', 'SULTANPUR', 'SUNDER NAGAR',
+                'TEELA', 'UMARIA', 'VIDISHA'
+              ]);
+            } else if (data.officer.districtId === 'BRS001') {
+              // Berasia subdivision - 110 villages
+              setGramPanchayats([
+                'AMARPUR', 'ANKIA', 'ARJUNKHEDI', 'ARRAWATI', 'BABACHIYA', 'BADBELI KALAN',
+                'BAGSI', 'BAHRAWAL', 'BAIRAGARH', 'BAJRANGGARH', 'BAKANER', 'BAMHANI',
+                'BAMHORI KALAN', 'BAMHORI KHURD', 'BARKHEDA YAKUB', 'BARKHEDI ABDULLA',
+                'BARKHEDI KALAN', 'BARKHEDI KHURD', 'BARODIYA', 'BERASIA', 'BHAINSODA',
+                'BHAISONDA', 'BHANPUR', 'BHARATPUR', 'BHOJPUR', 'BIJASAN', 'BILKISGANJ',
+                'CHIKLOD', 'DHAMARRA', 'DHANAURA', 'DHANORA', 'DHOBI KHEDA', 'DUDHIYA',
+                'FATEHGARH', 'GINNOR', 'GOPALPUR', 'GUNGA', 'HATHAIKHEDA', 'ITARSI',
+                'JAMUNIA', 'KACHNARIYA', 'KALIASOT', 'KALYANPUR', 'KANADIA', 'KANHA',
+                'KAROND', 'KHAIRI', 'KHAJURI KALAN', 'KHAJURI KHURD', 'KOLAR', 'KOTRA',
+                'LALGHATI', 'MACHHLISHAHR', 'MANDIDEEP', 'MENDORI', 'MISROD', 'MUBARAKPUR',
+                'NARELA', 'NEELBAD', 'OBEDULLAGANJ', 'PACHAMA', 'PANCHSHEEL NAGAR',
+                'RATIBAD', 'RICHHAI', 'SALAMATPUR', 'SEHORE', 'SEMRA KALAN', 'SEMRA KHURD',
+                'SHAHPURA', 'SUKHI SEWANIYA', 'SULTANPUR', 'SUNDER NAGAR', 'TEELA', 'UMARIA',
+                'VIDISHA', 'AGARIYA', 'AMJHARA', 'AMLA', 'AMONI', 'AMRAVAT KALAN', 'ARWALIYA',
+                'BADGAON', 'BAGDUNA', 'CHIRAYU', 'DELAWADI', 'GAIRATGANJ', 'HABIBGANJ',
+                'HOSHANGABAD', 'ICHHAWAR', 'INDORE', 'JABALPUR', 'KATNI', 'KHANDWA',
+                'KHARGONE', 'MANDSAUR', 'MORENA', 'NARSINGHPUR', 'NEEMUCH', 'RAISEN',
+                'RAJGARH', 'RATLAM', 'REWA', 'SAGAR', 'SATNA', 'SEHORE', 'SEONI',
+                'SHAHDOL', 'SHAJAPUR', 'SHEOPUR', 'SHIVPURI', 'SIDHI', 'SINGRAULI',
+                'TIKAMGARH', 'UJJAIN', 'UMARIA', 'VIDISHA', 'WEST NIMAR', 'EAST NIMAR'
+              ]);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching officer profile:', error);
+      }
+    };
+
+    fetchOfficerProfile();
+  }, []);
 
   const tabs = [
     { id: 'profile', label: 'Profile Settings', icon: User },
@@ -55,61 +125,74 @@ const SettingsUserGuide = () => {
       <div className="bg-white rounded-lg shadow-md p-6">
         <h3 className="text-lg font-semibold text-[#044e2b] mb-6">Profile Information</h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
-            <input
-              type="text"
-              defaultValue="Block Officer Sharma"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-            />
-          </div>
+        {subdivisionOfficer ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+              <input
+                type="text"
+                value={subdivisionOfficer.name || 'N/A'}
+                readOnly
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Employee ID</label>
-            <input
-              type="text"
-              defaultValue="BO-2025-001"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Officer ID</label>
+              <input
+                type="text"
+                value={subdivisionOfficer.districtId || 'N/A'}
+                readOnly
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
-            <input
-              type="email"
-              defaultValue="officer.sharma@block.gov.in"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-            />
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Subdivision</label>
+              <input
+                type="text"
+                value={subdivisionOfficer.assignedSubdivision || 'N/A'}
+                readOnly
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
-            <input
-              type="tel"
-              defaultValue="+91 98765 43210"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-            />
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+              <input
+                type="text"
+                value={subdivisionOfficer.assignedDistrict || 'N/A'}
+                readOnly
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700"
+              />
+            </div>
           </div>
+        ) : (
+          <div className="flex items-center justify-center h-32">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#044e2b]"></div>
+          </div>
+        )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Block</label>
-            <input
-              type="text"
-              defaultValue="Alot Block"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-            />
+        {/* Gram Panchayats under Subdivision */}
+        {gramPanchayats.length > 0 && (
+          <div className="mt-8">
+            <h4 className="text-md font-semibold text-[#044e2b] mb-4">
+              Gram Panchayats under {subdivisionOfficer?.assignedSubdivision} Subdivision ({gramPanchayats.length} villages)
+            </h4>
+            <div className="bg-gray-50 p-4 rounded-lg max-h-60 overflow-y-auto">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                {gramPanchayats.map((gp, index) => (
+                  <div key={index} className="bg-white px-3 py-2 rounded border text-sm text-gray-700">
+                    {gp}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="text-sm text-gray-600 mt-2">
+              All claims from these villages are handled by this subdivision office.
+            </p>
           </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
-            <input
-              type="text"
-              defaultValue="Ratlam District"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#044e2b] focus:border-transparent"
-            />
-          </div>
-        </div>
+        )}
 
         <div className="mt-6">
           <label className="block text-sm font-medium text-gray-700 mb-2">Bio / Description</label>

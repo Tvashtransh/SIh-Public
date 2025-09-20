@@ -2,6 +2,7 @@
 const express = require("express");
 const { registerAdmin, loginAdmin } = require("../controller/admincontroller.js");
 const { verifyToken, authorizeRoles } = require("../middlewares/AdminAuth.js");
+const { getClaimsByStatus, updateClaimStatus, getClaimDetails } = require("../controller/claim.js");
 
 const router = express.Router();
 
@@ -36,6 +37,28 @@ router.get(
   verifyToken,
   authorizeRoles("SuperAdmin"),
   (req, res) => res.json({ message: "Super Admin Dashboard Data" })
+);
+
+// Claim Management Routes
+router.get(
+  "/claims",
+  verifyToken,
+  authorizeRoles("GramSabha", "SDLCOfficer", "DLCOfficer", "SuperAdmin"),
+  getClaimsByStatus
+);
+
+router.get(
+  "/claim/:claimId",
+  verifyToken,
+  authorizeRoles("GramSabha", "SDLCOfficer", "DLCOfficer", "SuperAdmin"),
+  getClaimDetails
+);
+
+router.put(
+  "/claim/:claimId/status",
+  verifyToken,
+  authorizeRoles("GramSabha", "SDLCOfficer", "DLCOfficer", "SuperAdmin"),
+  updateClaimStatus
 );
 
 module.exports = router;

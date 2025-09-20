@@ -18,9 +18,13 @@ import {
   Square,
   Trash2,
   X,
-  XCircle
+  XCircle,
+  Map
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import ClaimMapDrawer from '../components/ClaimMapDrawer';
+import RemarksModal from '../components/RemarksModal';
+import NotificationToast from '../components/NotificationToast';
 
 const ClaimManagement = () => {
   // State management
@@ -42,7 +46,28 @@ const ClaimManagement = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showMapDrawer, setShowMapDrawer] = useState(false);
+  const [showRemarksModal, setShowRemarksModal] = useState(false);
   const [selectedClaim, setSelectedClaim] = useState(null);
+  const [pendingAction, setPendingAction] = useState(null);
+  
+  // Notification state
+  const [notification, setNotification] = useState({
+    isVisible: false,
+    type: 'success',
+    title: '',
+    message: ''
+  });
+
+  // Helper function to show notifications
+  const showNotification = (type, title, message) => {
+    setNotification({
+      isVisible: true,
+      type,
+      title,
+      message
+    });
+  };
 
   // Form states
   const [claimForm, setClaimForm] = useState({
@@ -66,104 +91,78 @@ const ClaimManagement = () => {
     today: 0
   });
 
-  // Initialize with mock data
-  useEffect(() => {
-    const mockClaims = [
-      {
-        id: 'CLM001',
-        claimantName: 'Rajesh Kumar',
-        village: 'Bamboo Village',
-        landArea: '2.5',
-        claimType: 'Individual Forest Rights',
-        status: 'pending',
-        submittedDate: '2024-01-15',
-        description: 'Requesting rights for ancestral land in Bamboo Village forest area',
-        documents: ['land_deed.pdf', 'id_proof.pdf', 'ancestral_proof.pdf'],
-        phone: '+91 9876543210',
-        email: 'rajesh.kumar@email.com',
-        aadhaarNumber: 'XXXX-XXXX-1234',
-        address: 'Village Bamboo, District Forest',
-        coordinates: '28.6139° N, 77.2090° E',
-        createdAt: '2024-01-15T10:30:00Z',
-        updatedAt: '2024-01-15T10:30:00Z'
-      },
-      {
-        id: 'CLM002',
-        claimantName: 'Priya Sharma',
-        village: 'Teak Forest',
-        landArea: '1.8',
-        claimType: 'Community Forest Rights',
-        status: 'approved',
-        submittedDate: '2024-01-10',
-        description: 'Community claim for sustainable forest management and resource rights',
-        documents: ['community_cert.pdf', 'land_survey.pdf', 'resolution.pdf'],
-        phone: '+91 9876543211',
-        email: 'priya.sharma@email.com',
-        aadhaarNumber: 'XXXX-XXXX-5678',
-        address: 'Village Teak, District Forest',
-        coordinates: '28.6145° N, 77.2095° E',
-        createdAt: '2024-01-10T14:20:00Z',
-        updatedAt: '2024-01-12T09:15:00Z'
-      },
-      {
-        id: 'CLM003',
-        claimantName: 'Amit Singh',
-        village: 'Sal Forest',
-        landArea: '3.2',
-        claimType: 'Individual Forest Rights',
-        status: 'rejected',
-        submittedDate: '2024-01-08',
-        description: 'Individual claim for forest land rights and cultivation permissions',
-        documents: ['land_deed.pdf', 'id_proof.pdf', 'rejection_notice.pdf'],
-        phone: '+91 9876543212',
-        email: 'amit.singh@email.com',
-        aadhaarNumber: 'XXXX-XXXX-9012',
-        address: 'Village Sal, District Forest',
-        coordinates: '28.6150° N, 77.2100° E',
-        createdAt: '2024-01-08T11:45:00Z',
-        updatedAt: '2024-01-14T16:30:00Z'
-      },
-      {
-        id: 'CLM004',
-        claimantName: 'Sunita Devi',
-        village: 'Bamboo Village',
-        landArea: '1.5',
-        claimType: 'Individual Forest Rights',
-        status: 'under_review',
-        submittedDate: '2024-01-14',
-        description: 'Claim for traditional forest rights and minor forest produce collection',
-        documents: ['id_proof.pdf', 'village_cert.pdf'],
-        phone: '+91 9876543213',
-        email: 'sunita.devi@email.com',
-        aadhaarNumber: 'XXXX-XXXX-3456',
-        address: 'Village Bamboo, District Forest',
-        coordinates: '28.6135° N, 77.2085° E',
-        createdAt: '2024-01-14T08:15:00Z',
-        updatedAt: '2024-01-14T08:15:00Z'
-      },
-      {
-        id: 'CLM005',
-        claimantName: 'Ramesh Patel',
-        village: 'Teak Forest',
-        landArea: '2.1',
-        claimType: 'Community Forest Rights',
-        status: 'pending',
-        submittedDate: '2024-01-13',
-        description: 'Community forest rights claim for sustainable resource management',
-        documents: ['community_resolution.pdf', 'land_documents.pdf'],
-        phone: '+91 9876543214',
-        email: 'ramesh.patel@email.com',
-        aadhaarNumber: 'XXXX-XXXX-7890',
-        address: 'Village Teak, District Forest',
-        coordinates: '28.6140° N, 77.2092° E',
-        createdAt: '2024-01-13T13:20:00Z',
-        updatedAt: '2024-01-13T13:20:00Z'
-      }
-    ];
+  // Officer jurisdiction data
+  const [officerData, setOfficerData] = useState(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
-    setClaims(mockClaims);
-    setFilteredClaims(mockClaims);
-    updateStats(mockClaims);
+  // Fetch officer profile
+  useEffect(() => {
+    const fetchOfficerProfile = async () => {
+      try {
+        setIsLoadingProfile(true);
+        const response = await fetch('/api/gs/profile', {
+          credentials: 'include'
+        });
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          setOfficerData(data.officer);
+        } else {
+          console.error('Failed to fetch officer profile:', data.message);
+        }
+      } catch (error) {
+        console.error('Error fetching officer profile:', error);
+      } finally {
+        setIsLoadingProfile(false);
+      }
+    };
+
+    fetchOfficerProfile();
+  }, []);
+
+  // Fetch claims from API
+  useEffect(() => {
+    const fetchClaims = async () => {
+      try {
+        const response = await fetch('/api/gs/claims', {
+          credentials: 'include'
+        });
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          // Transform API data to match component format
+          const transformedClaims = data.claims.map(claim => ({
+            id: claim._id,
+            claimantName: claim.applicantDetails?.claimantName || claim.claimant?.name || 'Unknown',
+            village: claim.applicantDetails?.village || claim.claimant?.village || 'Unknown',
+            landArea: claim.landDetails?.totalAreaClaimed?.toString() || claim.forestLandArea?.toString() || '0',
+            claimType: claim.claimType === 'Individual' ? 'Individual Forest Rights' : 'Community Forest Rights',
+            status: claim.status?.toLowerCase().replace(/([A-Z])/g, '_$1').replace(/^_/, '') || 'pending',
+            submittedDate: new Date(claim.createdAt).toISOString().split('T')[0],
+            description: claim.landDetails?.landDescription || 'No description provided',
+            documents: [], // Will be populated from evidence if available
+            phone: claim.claimant?.contactNumber || 'N/A',
+            email: claim.claimant?.email || 'N/A',
+            aadhaarNumber: claim.claimant?.aadhaarNumber || 'N/A',
+            address: claim.applicantDetails?.address || claim.claimant?.address || 'N/A',
+            coordinates: claim.landCoordinates?.length > 0 ? 
+              `${claim.landCoordinates[0].lat}° N, ${claim.landCoordinates[0].lng}° E` : 'N/A',
+            createdAt: claim.createdAt,
+            updatedAt: claim.updatedAt || claim.createdAt
+          }));
+          
+          setClaims(transformedClaims);
+          setFilteredClaims(transformedClaims);
+          updateStats(transformedClaims);
+        } else {
+          console.error('Failed to fetch claims:', data.message);
+        }
+      } catch (error) {
+        console.error('Error fetching claims:', error);
+      }
+    };
+
+    fetchClaims();
   }, []);
 
   // Update statistics
@@ -315,6 +314,89 @@ const ClaimManagement = () => {
     setShowDetailModal(true);
   };
 
+  const handleAddMap = (claim) => {
+    setSelectedClaim(claim);
+    setShowMapDrawer(true);
+  };
+
+  const handleSaveMap = async (mapData) => {
+    try {
+      const response = await fetch(`/api/gs/claims/${selectedClaim.id}/map`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ mapData })
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        // Update claim status to indicate it has been mapped
+        setClaims(prev => prev.map(claim => 
+          claim.id === selectedClaim.id 
+            ? { 
+                ...claim, 
+                status: 'mapped_by_gram_sabha', 
+                hasMap: true,
+                mapData: mapData
+              }
+            : claim
+        ));
+        
+        showNotification(
+          'success',
+          'Map Data Saved',
+          'The land area has been successfully mapped and saved.'
+        );
+      } else {
+        throw new Error(data.message || 'Failed to save map data');
+      }
+    } catch (error) {
+      console.error('Error saving map data:', error);
+      alert('Error saving map data: ' + error.message);
+      throw error;
+    }
+  };
+
+  const handleForwardClaim = (claim) => {
+    setSelectedClaim(claim);
+    setPendingAction('forward');
+    setShowRemarksModal(true);
+  };
+
+  const handleRemarksSubmit = async (remarks) => {
+    if (pendingAction === 'forward') {
+      try {
+        const response = await fetch(`/api/gs/claims/${selectedClaim.id}/forward`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ remarks })
+        });
+        const data = await response.json();
+        if (response.ok && data.success) {
+          setClaims(prev => prev.map(c =>
+            c.id === selectedClaim.id
+              ? { ...c, status: 'forwarded_to_subdivision' }
+              : c
+          ));
+          showNotification(
+            'success',
+            'Claim Forwarded Successfully',
+            'The claim has been forwarded to the Subdivision Officer for review.'
+          );
+        } else {
+          throw new Error(data.message || 'Failed to forward claim');
+        }
+      } catch (error) {
+        console.error('Error forwarding claim:', error);
+        throw error; // Re-throw to let the modal handle the error
+      }
+    }
+  };
+
   const handleExport = (format) => {
     const dataToExport = filteredClaims.map(claim => ({
       ID: claim.id,
@@ -400,6 +482,22 @@ const ClaimManagement = () => {
         <div>
           <h1 className="text-3xl font-bold text-[#044e2b]">Claim Management</h1>
           <p className="text-[#044e2b] opacity-80 mt-1">Manage and process forest rights claims</p>
+          {isLoadingProfile ? (
+            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                Loading jurisdiction information...
+              </p>
+            </div>
+          ) : officerData && (
+            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                <strong>Your Jurisdiction:</strong> {officerData.gpName} Gram Panchayat, {officerData.subdivision} Subdivision, {officerData.district} District
+              </p>
+              <p className="text-xs text-blue-600 dark:text-blue-300 mt-1">
+                GP Code: {officerData.gpCode} | You can only view and manage claims from your assigned Gram Panchayat.
+              </p>
+            </div>
+          )}
         </div>
         <div className="flex gap-3">
           <motion.button
@@ -651,16 +749,38 @@ const ClaimManagement = () => {
 
                 {/* Card Actions */}
                 <div className="px-3 pb-3">
-                  <div className="flex gap-1">
+                  <div className="grid grid-cols-2 gap-1 mb-2">
                     <motion.button
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => handleViewDetails(claim)}
-                      className="flex-1 bg-blue-50 text-blue-700 px-2 py-1.5 rounded text-xs font-medium hover:bg-blue-100 transition-colors flex items-center justify-center"
+                      className="bg-blue-50 text-blue-700 px-2 py-1.5 rounded text-xs font-medium hover:bg-blue-100 transition-colors flex items-center justify-center"
                       title="View Details"
                     >
                       <Eye className="h-3 w-3" />
                     </motion.button>
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => handleAddMap(claim)}
+                      className="bg-green-50 text-green-700 px-2 py-1.5 rounded text-xs font-medium hover:bg-green-100 transition-colors flex items-center justify-center"
+                      title="Add Map"
+                    >
+                      <Map className="h-3 w-3" />
+                    </motion.button>
+                    {claim.status === 'mapped_by_gram_sabha' && (
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => handleForwardClaim(claim)}
+                        className="bg-blue-50 text-blue-700 px-2 py-1.5 rounded text-xs font-medium hover:bg-blue-100 transition-colors flex items-center justify-center"
+                        title="Forward to Subdivision"
+                      >
+                        <ChevronRight className="h-3 w-3" />
+                      </motion.button>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
                     <motion.button
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
@@ -780,6 +900,26 @@ const ClaimManagement = () => {
                           >
                             <Eye className="h-4 w-4" />
                           </motion.button>
+                          <motion.button
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
+                            onClick={() => handleAddMap(claim)}
+                            className="p-1 text-green-600 hover:bg-green-50 rounded"
+                            title="Add Map"
+                          >
+                            <Map className="h-4 w-4" />
+                          </motion.button>
+                          {claim.status === 'mapped_by_gram_sabha' && (
+                            <motion.button
+                              whileHover={{ scale: 1.1 }}
+                              whileTap={{ scale: 0.9 }}
+                              onClick={() => handleForwardClaim(claim)}
+                              className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                              title="Forward to Subdivision"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </motion.button>
+                          )}
                           <motion.button
                             whileHover={{ scale: 1.1 }}
                             whileTap={{ scale: 0.9 }}
@@ -1366,6 +1506,38 @@ const ClaimManagement = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Map Drawer Modal */}
+      <ClaimMapDrawer
+        isOpen={showMapDrawer}
+        onClose={() => setShowMapDrawer(false)}
+        claimData={selectedClaim}
+        onSaveMap={handleSaveMap}
+        existingMapData={selectedClaim?.mapData}
+      />
+
+      {/* Remarks Modal */}
+      <RemarksModal
+        isOpen={showRemarksModal}
+        onClose={() => {
+          setShowRemarksModal(false);
+          setSelectedClaim(null);
+          setPendingAction(null);
+        }}
+        onSubmit={handleRemarksSubmit}
+        title="Forward to Subdivision Officer"
+        placeholder="Enter remarks for forwarding this claim to the Subdivision Officer..."
+        maxLength={1000}
+      />
+
+      {/* Notification Toast */}
+      <NotificationToast
+        isVisible={notification.isVisible}
+        onClose={() => setNotification(prev => ({ ...prev, isVisible: false }))}
+        type={notification.type}
+        title={notification.title}
+        message={notification.message}
+      />
     </motion.div>
   );
 };

@@ -12,66 +12,55 @@ import {
     User,
     XCircle
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const PendingAtDistrict = () => {
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [filterStatus, setFilterStatus] = useState('all');
+  const [pendingClaims, setPendingClaims] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const pendingClaims = [
-    {
-      id: 'FRA-2024-001',
-      claimantName: 'Rajesh Kumar',
-      village: 'Banjara Tola',
-      block: 'Block A',
-      area: '2.5 hectares',
-      submittedDate: '2024-01-15',
-      status: 'pending_verification',
-      priority: 'high',
-      documents: ['land_papers.pdf', 'id_proof.pdf', 'map_sketch.pdf'],
-      contact: {
-        phone: '+91-9876543210',
-        email: 'rajesh.kumar@example.com'
+  // Fetch real pending claims data
+  useEffect(() => {
+    const fetchPendingClaims = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/district/claims', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            // Filter only pending claims
+            const pending = data.claims.filter(claim => 
+              claim.status === 'forwarded_to_district' || claim.status === 'UnderDistrictReview'
+            );
+            setPendingClaims(pending);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching pending claims:', error);
+      } finally {
+        setIsLoading(false);
       }
-    },
-    {
-      id: 'FRA-2024-002',
-      claimantName: 'Meera Bai',
-      village: 'Gondpura',
-      block: 'Block B',
-      area: '1.8 hectares',
-      submittedDate: '2024-01-18',
-      status: 'under_review',
-      priority: 'medium',
-      documents: ['land_documents.pdf', 'family_tree.pdf'],
-      contact: {
-        phone: '+91-9876543211',
-        email: 'meera.bai@example.com'
-      }
-    },
-    {
-      id: 'FRA-2024-003',
-      claimantName: 'Suresh Singh',
-      village: 'Baiga Colony',
-      block: 'Block C',
-      area: '3.2 hectares',
-      submittedDate: '2024-01-20',
-      status: 'pending_documents',
-      priority: 'high',
-      documents: ['land_papers.pdf'],
-      contact: {
-        phone: '+91-9876543212',
-        email: 'suresh.singh@example.com'
-      }
-    }
-  ];
+    };
+
+    fetchPendingClaims();
+  }, []);
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'pending_verification': return 'bg-yellow-100 text-yellow-800';
-      case 'under_review': return 'bg-blue-100 text-blue-800';
-      case 'pending_documents': return 'bg-orange-100 text-orange-800';
+      case 'forwarded_to_district': return 'bg-yellow-100 text-yellow-800';
+      case 'UnderDistrictReview': return 'bg-blue-100 text-blue-800';
       default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getStatusLabel = (status) => {
+    switch (status) {
+      case 'forwarded_to_district': return 'Pending Review';
+      case 'UnderDistrictReview': return 'Under Review';
+      default: return status;
     }
   };
 

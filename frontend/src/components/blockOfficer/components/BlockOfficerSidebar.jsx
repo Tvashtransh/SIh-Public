@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
     BarChart3,
     Bell,
@@ -23,10 +24,15 @@ const navigation = [
 ];
 
 const BlockOfficerSidebar = ({ isOpen, onClose, onPageChange, activePage }) => {
+  const navigate = useNavigate();
+  
   const handleMenuClick = (itemId) => {
     if (itemId === 'logout') {
       if (window.confirm('Are you sure you want to logout?')) {
-        alert('Logged out successfully');
+        // Clear authentication cookies
+        document.cookie = 'block_officer_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+        // Redirect to auth page
+        navigate('/auth');
       }
     } else {
       onPageChange(itemId);

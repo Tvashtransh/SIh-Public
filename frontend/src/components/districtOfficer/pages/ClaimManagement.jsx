@@ -4,13 +4,51 @@ import {
     Filter,
     Upload
 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import DistrictOfficerClaimsTable from '../components/DistrictOfficerClaimsTable';
 
 const ClaimManagement = () => {
+  const [claims, setClaims] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  // Fetch real claims data
+  useEffect(() => {
+    const fetchClaims = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/district/claims', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            setClaims(data.claims || []);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching claims:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchClaims();
+  }, []);
+
+  // Calculate real statistics
+  const totalClaims = claims.length;
+  const pendingReview = claims.filter(claim => 
+    claim.status === 'forwarded_to_district' || claim.status === 'UnderDistrictReview'
+  ).length;
+  const approved = claims.filter(claim => claim.status === 'Title Granted').length;
+  const rejected = claims.filter(claim => claim.status === 'FinalRejected').length;
+
   const claimStats = [
-    { label: 'Total Claims', value: '1,247', color: 'text-blue-600', bg: 'bg-blue-100' },
-    { label: 'Pending Review', value: '89', color: 'text-yellow-600', bg: 'bg-yellow-100' },
-    { label: 'Approved', value: '1,089', color: 'text-green-600', bg: 'bg-green-100' },
-    { label: 'Rejected', value: '69', color: 'text-red-600', bg: 'bg-red-100' }
+    { label: 'Total Claims', value: isLoading ? '...' : totalClaims.toString(), color: 'text-blue-600', bg: 'bg-blue-100' },
+    { label: 'Pending Review', value: isLoading ? '...' : pendingReview.toString(), color: 'text-yellow-600', bg: 'bg-yellow-100' },
+    { label: 'Title Granted', value: isLoading ? '...' : approved.toString(), color: 'text-green-600', bg: 'bg-green-100' },
+    { label: 'Rejected', value: isLoading ? '...' : rejected.toString(), color: 'text-red-600', bg: 'bg-red-100' }
   ];
 
   return (
@@ -60,20 +98,10 @@ const ClaimManagement = () => {
       </div>
 
       {/* Claims Table */}
-      <div className="bg-white rounded-xl shadow-lg border border-gray-200">
-        <div className="p-6 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-800">All Claims</h2>
-          <p className="text-gray-600 mt-1">Comprehensive view of all claims in the district</p>
-        </div>
-
-        <div className="p-6">
-          <div className="text-center py-12">
-            <FileText className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-800 mb-2">Claims Table Component</h3>
-            <p className="text-gray-600">The detailed claims table will be displayed here</p>
-          </div>
-        </div>
-      </div>
+      <DistrictOfficerClaimsTable 
+        statusFilter={statusFilter}
+        onStatusFilter={setStatusFilter}
+      />
     </div>
   );
 };

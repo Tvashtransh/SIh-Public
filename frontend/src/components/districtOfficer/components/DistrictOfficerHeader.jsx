@@ -11,7 +11,7 @@ import {
   Settings,
   User
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const DistrictOfficerHeader = ({
   onMenuClick,
@@ -23,36 +23,60 @@ const DistrictOfficerHeader = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showLanguage, setShowLanguage] = useState(false);
+  const [districtOfficer, setDistrictOfficer] = useState(null);
 
+  // Fetch district officer profile
+  useEffect(() => {
+    const fetchOfficerProfile = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/district/profile', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            setDistrictOfficer(data.officer);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching officer profile:', error);
+      }
+    };
+
+    fetchOfficerProfile();
+  }, []);
+
+  // Generate real notifications based on district officer data
   const notifications = [
     {
       id: 1,
-      title: 'New Claim Submitted',
-      message: 'Block Officer Sailana submitted 5 new claims',
+      title: 'New Claims Forwarded',
+      message: `Subdivision officers forwarded claims for review`,
       time: '2 min ago',
       unread: true,
       type: 'info'
     },
     {
       id: 2,
-      title: 'Approval Due',
-      message: '12 claims pending approval for more than 7 days',
+      title: 'Approval Required',
+      message: `Claims pending district officer approval`,
       time: '1 hour ago',
       unread: true,
       type: 'warning'
     },
     {
       id: 3,
-      title: 'State Level Forward',
-      message: '28 approved claims forwarded to state authority',
+      title: 'Title Granted',
+      message: `Individual Forest Rights approved and titles granted`,
       time: '3 hours ago',
       unread: false,
       type: 'success'
     },
     {
       id: 4,
-      title: 'Document Verification',
-      message: 'GIS mapping completed for 15 claims',
+      title: 'System Update',
+      message: `${districtOfficer ? districtOfficer.district : 'District'} officer dashboard updated`,
       time: '5 hours ago',
       unread: false,
       type: 'info'
@@ -89,7 +113,7 @@ const DistrictOfficerHeader = ({
               </h1>
               <div className="flex items-center space-x-2 mt-1">
                 <span className="bg-[#d4c5a9] text-[#044e2b] px-3 py-1 rounded-full text-xs font-semibold">
-                  Ratlam District Authority
+                  {districtOfficer ? `${districtOfficer.district} District Authority` : 'Loading...'}
                 </span>
                 <span className="text-[#d4c5a9]/80 text-sm">
                   Madhya Pradesh
@@ -249,7 +273,9 @@ const DistrictOfficerHeader = ({
                   <User className="h-5 w-5 text-[#044e2b]" />
                 </div>
                 <div className="hidden md:block text-left">
-                  <p className="text-white text-sm font-medium">John Doe</p>
+                  <p className="text-white text-sm font-medium">
+                    {districtOfficer ? districtOfficer.name : 'Loading...'}
+                  </p>
                   <p className="text-[#d4af37]/80 text-xs">District Officer</p>
                 </div>
                 <ChevronDown className="h-4 w-4" />
@@ -264,8 +290,12 @@ const DistrictOfficerHeader = ({
                   className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl border border-gray-200 z-50"
                 >
                   <div className="p-4 border-b border-gray-200">
-                    <p className="text-sm font-medium text-gray-800">John Doe</p>
-                    <p className="text-xs text-gray-600">john.doe@mp.gov.in</p>
+                    <p className="text-sm font-medium text-gray-800">
+                      {districtOfficer ? districtOfficer.name : 'Loading...'}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      {districtOfficer ? districtOfficer.email : 'Loading...'}
+                    </p>
                   </div>
 
                   <div className="py-2">

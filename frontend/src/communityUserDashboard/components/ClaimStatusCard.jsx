@@ -7,71 +7,103 @@ const steps = [
     id: 1,
     name: 'Application',
     description: 'Initial application submitted',
-    estimatedDays: 1,
-    status: 'completed'
+    status: 'Submitted',
+    estimatedDays: 1
   },
   {
     id: 2,
     name: 'Gram Sabha',
-    description: 'Verification by Gram Sabha',
-    estimatedDays: 15,
-    status: 'in-progress'
+    description: 'Verification by Gram Sabha officer',
+    status: 'MappedByGramSabha',
+    estimatedDays: 15
   },
   {
     id: 3,
-    name: 'GIS Mapping',
-    description: 'Land mapping and verification',
-    estimatedDays: 30,
-    status: 'pending'
+    name: 'Subdivision Review',
+    description: 'Forwarded to subdivision officer',
+    status: 'forwarded_to_district',
+    estimatedDays: 30
   },
   {
     id: 4,
-    name: 'District',
-    description: 'District level approval',
-    estimatedDays: 45,
-    status: 'pending'
+    name: 'District Review',
+    description: 'Under district officer review',
+    status: 'UnderDistrictReview',
+    estimatedDays: 45
   },
   {
     id: 5,
     name: 'Title Granted',
-    description: 'Final title deed issued',
-    estimatedDays: 60,
-    status: 'pending'
+    description: 'Forest rights title approved and granted',
+    status: 'Title Granted',
+    estimatedDays: 60
   },
 ];
 
-export default function ClaimStatusCard({ claimId = "FRA-2025-001", autoUpdate = true }) {
-  const [currentStep, setCurrentStep] = useState(2);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
+export default function ClaimStatusCard({ claimId, claim, onRefresh }) {
   const [isLoading, setIsLoading] = useState(false);
-
-  // Simulate real-time updates
-  useEffect(() => {
-    if (!autoUpdate) return;
-
-    const interval = setInterval(() => {
-      // Simulate occasional status updates
-      if (Math.random() < 0.1 && currentStep < steps.length) {
-        setCurrentStep(prev => prev + 1);
-        setLastUpdated(new Date());
-      }
-    }, 30000); // Check every 30 seconds
-
-    return () => clearInterval(interval);
-  }, [currentStep, autoUpdate]);
+  const [lastUpdated, setLastUpdated] = useState(new Date());
 
   const refreshStatus = async () => {
     setIsLoading(true);
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    if (onRefresh) {
+      await onRefresh();
+    }
     setLastUpdated(new Date());
     setIsLoading(false);
   };
 
-  const getStepStatus = (stepId) => {
-    if (stepId < currentStep) return 'completed';
-    if (stepId === currentStep) return 'in-progress';
+  const getStepStatus = (step) => {
+    if (!claim) return 'pending';
+    
+    const currentStatus = claim.status;
+    const stepStatus = step.status;
+    
+    // Handle final rejected status
+    if (currentStatus === 'FinalRejected') {
+      // Show error for the final step if rejected
+      if (step.id === 5) {
+        return 'error';
+      }
+      // Show completed for all previous steps
+      if (step.id < 5) {
+        return 'completed';
+      }
+      return 'pending';
+    }
+    
+    // Handle Title Granted status - show all steps as completed
+    if (currentStatus === 'Title Granted') {
+      return 'completed';
+    }
+    
+    // Check if this step is completed (exact match)
+    if (currentStatus === stepStatus) {
+      return 'completed';
+    }
+    
+    // Check if this step is in progress (next step after current status)
+    const currentStepIndex = steps.findIndex(s => s.status === currentStatus);
+    const stepIndex = steps.findIndex(s => s.status === stepStatus);
+    
+    // If we found the current status, check for next step
+    if (currentStepIndex >= 0) {
+      if (stepIndex === currentStepIndex + 1) {
+        return 'in-progress';
+      }
+      
+      // Check if this step is completed (before current status)
+      if (stepIndex < currentStepIndex) {
+        return 'completed';
+      }
+    }
+    
     return 'pending';
+  };
+
+  const getCurrentStepIndex = () => {
+    if (!claim) return 0;
+    return steps.findIndex(step => step.status === claim.status);
   };
 
   const getStatusIcon = (status) => {
@@ -105,8 +137,24 @@ export default function ClaimStatusCard({ claimId = "FRA-2025-001", autoUpdate =
   };
 
   const getProgressPercentage = () => {
-    return ((currentStep - 1) / (steps.length - 1)) * 100;
+    if (!claim) return 0;
+    const currentStepIndex = getCurrentStepIndex();
+    return ((currentStepIndex + 1) / steps.length) * 100;
   };
+
+  if (!claim) {
+    return (
+      <div className="card">
+        <div className="section-heading mb-4 -mx-6 -mt-6">
+          <h2 className="text-lg font-semibold">Claim Status Tracker</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">No claim selected</p>
+        </div>
+        <div className="text-center py-8">
+          <p className="text-gray-500">Select a claim to view its status</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="card">
@@ -122,12 +170,12 @@ export default function ClaimStatusCard({ claimId = "FRA-2025-001", autoUpdate =
             {isLoading ? 'Updating...' : 'Refresh'}
           </button>
         </div>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Claim ID: {claimId}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Claim ID: {claim.frapattaid}</p>
       </div>
 
       <div className="space-y-4">
         {steps.map((step) => {
-          const status = getStepStatus(step.id);
+          const status = getStepStatus(step);
           return (
             <div key={step.id} className="flex items-start space-x-3">
               <div className="flex-shrink-0 mt-1">
@@ -146,10 +194,15 @@ export default function ClaimStatusCard({ claimId = "FRA-2025-001", autoUpdate =
                       In Progress
                     </span>
                   )}
+                  {status === 'error' && (
+                    <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded-full">
+                      Rejected
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-gray-500 mt-1">{step.description}</p>
                 <p className="text-xs text-gray-400 mt-1">
-                  Est. {step.estimatedDays} days • {status === 'completed' ? 'Completed' : status === 'in-progress' ? 'Processing' : 'Pending'}
+                  Est. {step.estimatedDays} days • {status === 'completed' ? 'Completed' : status === 'in-progress' ? 'Processing' : status === 'error' ? 'Rejected' : 'Pending'}
                 </p>
               </div>
             </div>
@@ -174,18 +227,33 @@ export default function ClaimStatusCard({ claimId = "FRA-2025-001", autoUpdate =
         <div className="mt-4 p-3 bg-gray-50 rounded-lg">
           <div className="flex items-center justify-between text-sm">
             <span className="text-gray-600">Last Updated:</span>
-            <span className="font-medium">{lastUpdated.toLocaleString()}</span>
+            <span className="font-medium">{new Date(claim.updatedAt || claim.createdAt).toLocaleString()}</span>
           </div>
           <div className="flex items-center justify-between text-sm mt-1">
             <span className="text-gray-600">Current Stage:</span>
-            <span className="font-medium text-numbering">{steps[currentStep - 1]?.name}</span>
-          </div>
-          <div className="flex items-center justify-between text-sm mt-1">
-            <span className="text-gray-600">Est. Completion:</span>
-            <span className="font-medium">
-              {new Date(Date.now() + (steps[steps.length - 1 - currentStep]?.estimatedDays || 0) * 24 * 60 * 60 * 1000).toLocaleDateString()}
+            <span className="font-medium text-numbering">
+              {steps.find(s => s.status === claim.status)?.name || claim.status.replace(/([A-Z])/g, ' $1').trim()}
             </span>
           </div>
+          <div className="flex items-center justify-between text-sm mt-1">
+            <span className="text-gray-600">Status:</span>
+            <span className={`font-medium ${
+              claim.status === 'Submitted' ? 'text-yellow-600' :
+              claim.status === 'RecommendedByGramSabha' ? 'text-blue-600' :
+              claim.status === 'ApprovedBySDLC' ? 'text-green-600' :
+              claim.status === 'ApprovedByDLC' ? 'text-green-600' :
+              claim.status === 'Rejected' ? 'text-red-600' :
+              'text-gray-600'
+            }`}>
+              {claim.status.replace(/([A-Z])/g, ' $1').trim()}
+            </span>
+          </div>
+          {claim.remarks && (
+            <div className="mt-2 pt-2 border-t border-gray-200">
+              <span className="text-gray-600 text-sm">Remarks:</span>
+              <p className="text-sm text-gray-700 mt-1">{claim.remarks}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

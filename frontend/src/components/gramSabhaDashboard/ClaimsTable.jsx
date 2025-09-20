@@ -6,95 +6,117 @@ import {
     FileText,
     XCircle
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
-const ClaimsTable = ({ statusFilter = 'all' }) => {
+const ClaimsTable = ({ statusFilter = 'all', userLocation = null }) => {
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [officerData, setOfficerData] = useState(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [claims, setClaims] = useState([]);
+  const [isLoadingClaims, setIsLoadingClaims] = useState(true);
 
-  // Dummy data for claims
-  const claims = [
-    {
-      id: 'FRA-2024-001',
-      applicant: 'Rajesh Kumar',
-      village: 'Village A',
-      type: 'Individual Forest Rights',
-      status: 'pending',
-      submittedDate: '2024-01-15',
-      area: '2.5 acres',
-      documents: ['ID Proof', 'Land Documents', 'Photos'],
-      priority: 'high'
-    },
-    {
-      id: 'FRA-2024-002',
-      applicant: 'Priya Sharma',
-      village: 'Village B',
-      type: 'Community Forest Rights',
-      status: 'approved',
-      submittedDate: '2024-01-12',
-      area: '15 acres',
-      documents: ['Community Resolution', 'Land Survey', 'Photos'],
-      priority: 'medium'
-    },
-    {
-      id: 'FRA-2024-003',
-      applicant: 'Amit Singh',
-      village: 'Village C',
-      type: 'Individual Forest Rights',
-      status: 'rejected',
-      submittedDate: '2024-01-10',
-      area: '1.8 acres',
-      documents: ['ID Proof', 'Land Documents'],
-      priority: 'low'
-    },
-    {
-      id: 'FRA-2024-004',
-      applicant: 'Sunita Devi',
-      village: 'Village A',
-      type: 'Community Forest Resource Rights',
-      status: 'pending',
-      submittedDate: '2024-01-18',
-      area: '25 acres',
-      documents: ['Community Resolution', 'Resource Plan', 'Photos'],
-      priority: 'high'
-    },
-    {
-      id: 'FRA-2024-005',
-      applicant: 'Vikram Patel',
-      village: 'Village D',
-      type: 'Individual Forest Rights',
-      status: 'approved',
-      submittedDate: '2024-01-08',
-      area: '3.2 acres',
-      documents: ['ID Proof', 'Land Documents', 'Photos', 'Witness Statements'],
-      priority: 'medium'
-    }
-  ];
+  // Fetch officer profile data
+  useEffect(() => {
+    const fetchOfficerProfile = async () => {
+      try {
+        setIsLoadingProfile(true);
+        const response = await fetch('/api/gs/profile', {
+          credentials: 'include'
+        });
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          setOfficerData(data.officer);
+        } else {
+          console.error('Failed to fetch officer profile:', data.message);
+        }
+      } catch (error) {
+        console.error('Error fetching officer profile:', error);
+      } finally {
+        setIsLoadingProfile(false);
+      }
+    };
 
-  const filteredClaims = statusFilter === 'all'
-    ? claims
-    : claims.filter(claim => claim.status === statusFilter);
+    fetchOfficerProfile();
+  }, []);
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'approved':
-        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
-      case 'rejected':
-        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
-      default:
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
+  // Fetch claims data
+  const fetchClaims = async () => {
+    try {
+      setIsLoadingClaims(true);
+      const response = await fetch('/api/gs/claims', {
+        credentials: 'include'
+      });
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        setClaims(data.claims);
+      } else {
+        console.error('Failed to fetch claims:', data.message);
+      }
+    } catch (error) {
+      console.error('Error fetching claims:', error);
+    } finally {
+      setIsLoadingClaims(false);
     }
   };
 
+  useEffect(() => {
+    fetchClaims();
+    
+    // Poll for new claims every 30 seconds
+    const interval = setInterval(fetchClaims, 30000);
+    
+    return () => clearInterval(interval);
+  }, []);
+
+  // Helper function to get status color
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'Submitted':
+        return 'text-yellow-600 bg-yellow-100';
+      case 'RecommendedByGramSabha':
+        return 'text-blue-600 bg-blue-100';
+      case 'ApprovedBySDLC':
+        return 'text-purple-600 bg-purple-100';
+      case 'ApprovedByDLC':
+        return 'text-green-600 bg-green-100';
+      case 'Rejected':
+        return 'text-red-600 bg-red-100';
+      default:
+        return 'text-gray-600 bg-gray-100';
+    }
+  };
+
+  // Helper function to format status text
+  const formatStatus = (status) => {
+    return status.replace(/([A-Z])/g, ' $1').trim();
+  };
+
+  // Filter claims based on status
+  const filteredClaims = statusFilter === 'all'
+    ? claims
+    : claims.filter(claim => {
+        if (statusFilter === 'pending') {
+          return claim.status === 'Submitted' || claim.status === 'RecommendedByGramSabha';
+        } else if (statusFilter === 'approved') {
+          return claim.status === 'ApprovedBySDLC' || claim.status === 'ApprovedByDLC';
+        } else if (statusFilter === 'rejected') {
+          return claim.status === 'Rejected';
+        }
+        return claim.status === statusFilter;
+      });
+
   const getStatusIcon = (status) => {
     switch (status) {
-      case 'approved':
+      case 'ApprovedByDLC':
+      case 'ApprovedBySDLC':
         return <CheckCircle className="h-4 w-4" />;
-      case 'rejected':
+      case 'Rejected':
         return <XCircle className="h-4 w-4" />;
-      case 'pending':
+      case 'Submitted':
+      case 'RecommendedByGramSabha':
         return <Clock className="h-4 w-4" />;
       default:
         return <FileText className="h-4 w-4" />;
@@ -124,9 +146,28 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
     // Here you would typically make an API call
   };
 
-  const handleViewDetails = (claim) => {
-    setSelectedClaim(claim);
-    setShowDetailsModal(true);
+  const handleViewDetails = async (claim) => {
+    try {
+      const response = await fetch(`/api/gs/claim/${claim._id}`, {
+        credentials: 'include'
+      });
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        setSelectedClaim(data.claim);
+        setShowDetailsModal(true);
+      } else {
+        console.error('Failed to fetch claim details:', data.message);
+        // Fallback to using the claim data we already have
+        setSelectedClaim(claim);
+        setShowDetailsModal(true);
+      }
+    } catch (error) {
+      console.error('Error fetching claim details:', error);
+      // Fallback to using the claim data we already have
+      setSelectedClaim(claim);
+      setShowDetailsModal(true);
+    }
   };
 
   const handleViewMap = (claim) => {
@@ -151,6 +192,22 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
               {filteredClaims.length} of {claims.length} claims
             </div>
           </div>
+          {isLoadingProfile ? (
+            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                Loading jurisdiction information...
+              </p>
+            </div>
+          ) : officerData && (
+            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                <strong>Your Jurisdiction:</strong> {officerData.gpName} Gram Panchayat, {officerData.subdivision} Subdivision, {officerData.district} District
+              </p>
+              <p className="text-xs text-blue-600 dark:text-blue-300 mt-1">
+                GP Code: {officerData.gpCode} | You can only view and manage claims from your assigned Gram Panchayat.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -178,32 +235,56 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
               </tr>
             </thead>
             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              {filteredClaims.map((claim, index) => (
-                <motion.tr
-                  key={claim.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="hover:bg-gray-50 dark:hover:bg-gray-700"
-                >
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                    {claim.id}
+              {isLoadingClaims ? (
+                <tr>
+                  <td colSpan="7" className="px-6 py-8 text-center">
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                      <span className="ml-2 text-gray-600 dark:text-gray-400">Loading claims...</span>
+                    </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                    {claim.applicant}
+                </tr>
+              ) : filteredClaims.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="px-6 py-8 text-center text-gray-500 dark:text-gray-400">
+                    <div className="flex flex-col items-center">
+                      <FileText className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                      <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-1">
+                        No claims found
+                      </h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        No claims found for your Gram Panchayat.
+                      </p>
+                    </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
-                    {claim.area}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
-                    {claim.type === 'Individual Forest Rights' ? 'IFR' : 'CFR'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(claim.status)}`}>
-                      {getStatusIcon(claim.status)}
-                      <span className="ml-1 capitalize">{claim.status}</span>
-                    </span>
-                  </td>
+                </tr>
+              ) : (
+                filteredClaims.map((claim, index) => (
+                  <motion.tr
+                    key={claim._id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                    className="hover:bg-gray-50 dark:hover:bg-gray-700"
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                      {claim.frapattaid}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                      {claim.claimant?.name || claim.applicantDetails?.claimantName || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                      {claim.landDetails?.totalAreaClaimed ? `${claim.landDetails.totalAreaClaimed} hectares` : 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
+                      {claim.claimType === 'Individual' ? 'IFR' : 'CFR'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(claim.status)}`}>
+                        {getStatusIcon(claim.status)}
+                        <span className="ml-1">{formatStatus(claim.status)}</span>
+                      </span>
+                    </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                     <div className="flex items-center space-x-2">
                       <button
@@ -213,17 +294,17 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
                       >
                         <Eye className="h-4 w-4" />
                       </button>
-                      {claim.status === 'pending' && (
+                      {(claim.status === 'Submitted' || claim.status === 'RecommendedByGramSabha') && (
                         <>
                           <button
-                            onClick={() => handleApprove(claim.id)}
+                            onClick={() => handleApprove(claim._id)}
                             className="text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300"
                             title="Approve"
                           >
                             <CheckCircle className="h-4 w-4" />
                           </button>
                           <button
-                            onClick={() => handleReject(claim.id)}
+                            onClick={() => handleReject(claim._id)}
                             className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
                             title="Reject"
                           >
@@ -234,22 +315,12 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
                     </div>
                   </td>
                 </motion.tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
-        {filteredClaims.length === 0 && (
-          <div className="text-center py-12">
-            <FileText className="mx-auto h-12 w-12 text-gray-400" />
-            <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">
-              No claims found
-            </h3>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              No claims match the selected filter criteria.
-            </p>
-          </div>
-        )}
       </div>
 
       {/* Claim Details Modal */}
@@ -264,7 +335,7 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
             <div className="p-6 border-b border-gray-200 dark:border-gray-700">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Claim Details - {selectedClaim.id}
+                  Claim Details - {selectedClaim.frapattaid || selectedClaim.id}
                 </h3>
                 <button
                   onClick={() => setShowDetailsModal(false)}
@@ -279,10 +350,18 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Applicant
+                    Applicant Name
                   </label>
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                    {selectedClaim.applicant}
+                    {selectedClaim.claimant?.name || selectedClaim.applicantDetails?.claimantName || 'N/A'}
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Aadhaar Number
+                  </label>
+                  <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                    {selectedClaim.claimant?.aadhaarNumber || 'N/A'}
                   </p>
                 </div>
                 <div>
@@ -290,7 +369,15 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
                     Village
                   </label>
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                    {selectedClaim.village}
+                    {selectedClaim.claimant?.village || selectedClaim.applicantDetails?.village || 'N/A'}
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Gram Panchayat
+                  </label>
+                  <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                    {selectedClaim.claimant?.gramPanchayat || selectedClaim.gramPanchayat || 'N/A'}
                   </p>
                 </div>
                 <div>
@@ -298,15 +385,15 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
                     Claim Type
                   </label>
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                    {selectedClaim.type}
+                    {selectedClaim.claimType === 'Individual' ? 'Individual Forest Rights (IFR)' : 'Community Forest Rights (CFR)'}
                   </p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Area
+                    Total Area Claimed
                   </label>
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                    {selectedClaim.area}
+                    {selectedClaim.landDetails?.totalAreaClaimed ? `${selectedClaim.landDetails.totalAreaClaimed} hectares` : 'N/A'}
                   </p>
                 </div>
                 <div>
@@ -314,32 +401,112 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
                     Submitted Date
                   </label>
                   <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                    {selectedClaim.submittedDate}
+                    {selectedClaim.createdAt ? new Date(selectedClaim.createdAt).toLocaleDateString() : 'N/A'}
                   </p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Priority
+                    Status
                   </label>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium mt-1 ${getPriorityColor(selectedClaim.priority)}`}>
-                    {selectedClaim.priority}
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium mt-1 ${getStatusColor(selectedClaim.status)}`}>
+                    {formatStatus(selectedClaim.status)}
                   </span>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Documents Submitted
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {selectedClaim.documents.map((doc, index) => (
-                    <span
-                      key={index}
-                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300"
-                    >
-                      {doc}
-                    </span>
-                  ))}
+              {/* Eligibility Status */}
+              <div className="border-t pt-4">
+                <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-3">Eligibility Status</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Scheduled Tribe
+                    </label>
+                    <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                      {selectedClaim.eligibilityStatus?.isST ? 'Yes' : 'No'}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Other Traditional Forest Dweller
+                    </label>
+                    <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                      {selectedClaim.eligibilityStatus?.isOTFD ? 'Yes' : 'No'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Land Details */}
+              <div className="border-t pt-4">
+                <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-3">Land Details</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Extent for Habitation
+                    </label>
+                    <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                      {selectedClaim.landDetails?.extentHabitation ? `${selectedClaim.landDetails.extentHabitation} hectares` : 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Extent for Self-cultivation
+                    </label>
+                    <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                      {selectedClaim.landDetails?.extentSelfCultivation ? `${selectedClaim.landDetails.extentSelfCultivation} hectares` : 'N/A'}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Compartment Number
+                    </label>
+                    <p className="mt-1 text-sm text-gray-900 dark:text-white">
+                      {selectedClaim.landDetails?.compartmentNumber || 'N/A'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Evidence Submitted */}
+              <div className="border-t pt-4">
+                <h4 className="text-md font-semibold text-gray-900 dark:text-white mb-3">Evidence Submitted</h4>
+                <div className="space-y-3">
+                  {selectedClaim.evidence?.governmentDocuments && selectedClaim.evidence.governmentDocuments.length > 0 && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Government Documents
+                      </label>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {selectedClaim.evidence.governmentDocuments.map((doc, index) => (
+                          <span
+                            key={index}
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300"
+                          >
+                            {doc.docType}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {selectedClaim.evidence?.elderTestimonies && selectedClaim.evidence.elderTestimonies.length > 0 && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Elder Testimonies
+                      </label>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {selectedClaim.evidence.elderTestimonies.map((testimony, index) => (
+                          <span
+                            key={index}
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
+                          >
+                            {testimony.elderName}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -352,16 +519,16 @@ const ClaimsTable = ({ statusFilter = 'all' }) => {
                 >
                   Close
                 </button>
-                {selectedClaim.status === 'pending' && (
+                {(selectedClaim.status === 'Submitted' || selectedClaim.status === 'RecommendedByGramSabha') && (
                   <>
                     <button
-                      onClick={() => handleApprove(selectedClaim.id)}
+                      onClick={() => handleApprove(selectedClaim._id)}
                       className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                     >
                       Approve
                     </button>
                     <button
-                      onClick={() => handleReject(selectedClaim.id)}
+                      onClick={() => handleReject(selectedClaim._id)}
                       className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
                     >
                       Reject

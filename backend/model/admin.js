@@ -15,13 +15,24 @@ const AdminSchema = new mongoose.Schema({
       "GramSabha",       // verifies & passes resolutions
       "SDLCOfficer",     // reviews claims at subdivision level
       "DLCOfficer",      // final approval authority
+      "district_officer", // district level officer
+      "block_officer",   // block level officer
       "SuperAdmin"       // full system access
     ],
     required: true,
   },
 
-  // Track activity
+  // Officer ID for district/block officers
+  districtId: String,
+  
+  // Officer ID for subdivision officers
+  subdivisionId: String,
+
+  // Location-based access control
   assignedDistrict: String,
+  assignedSubdivision: String, // e.g., Phanda, Berasia
+  assignedGramPanchayat: String, // e.g., Mendori
+  assignedGpCode: String, // Gram Panchayat code
   assignedVillage: String,
   createdAt: { type: Date, default: Date.now },
   lastLogin: Date,

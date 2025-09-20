@@ -5,13 +5,49 @@ import {
     FileText,
     XCircle
 } from 'lucide-react';
+import { useState, useEffect } from 'react';
 
 const DistrictOfficerAnalyticsCards = () => {
+  const [claims, setClaims] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch real claims data
+  useEffect(() => {
+    const fetchClaims = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/district/claims', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            setClaims(data.claims || []);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching claims:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchClaims();
+  }, []);
+
+  // Calculate real analytics from claims data
+  const totalClaims = claims.length;
+  const pendingReview = claims.filter(claim => 
+    claim.status === 'forwarded_to_district' || claim.status === 'UnderDistrictReview'
+  ).length;
+  const approved = claims.filter(claim => claim.status === 'Title Granted').length;
+  const rejected = claims.filter(claim => claim.status === 'FinalRejected').length;
+
   const analyticsData = [
     {
       id: 'total-claims',
       title: 'Total Claims',
-      value: '1,247',
+      value: isLoading ? '...' : totalClaims.toString(),
       change: '+12.5%',
       trend: 'up',
       icon: FileText,
@@ -20,7 +56,7 @@ const DistrictOfficerAnalyticsCards = () => {
     {
       id: 'pending-review',
       title: 'Pending Review',
-      value: '89',
+      value: isLoading ? '...' : pendingReview.toString(),
       change: '-8.2%',
       trend: 'down',
       icon: Clock,
@@ -28,8 +64,8 @@ const DistrictOfficerAnalyticsCards = () => {
     },
     {
       id: 'approved-forwarded',
-      title: 'Approved & Forwarded',
-      value: '1,089',
+      title: 'Title Granted',
+      value: isLoading ? '...' : approved.toString(),
       change: '+15.3%',
       trend: 'up',
       icon: CheckCircle,
@@ -37,8 +73,8 @@ const DistrictOfficerAnalyticsCards = () => {
     },
     {
       id: 'rejected-sent-back',
-      title: 'Rejected/Sent Back',
-      value: '69',
+      title: 'Rejected Claims',
+      value: isLoading ? '...' : rejected.toString(),
       change: '+3.1%',
       trend: 'up',
       icon: XCircle,

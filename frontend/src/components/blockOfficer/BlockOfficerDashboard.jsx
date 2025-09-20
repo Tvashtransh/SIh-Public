@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import BlockOfficerAnalyticsCards from './components/BlockOfficerAnalyticsCards';
 import BlockOfficerAnalyticsCharts from './components/BlockOfficerAnalyticsCharts';
 import BlockOfficerClaimsTable from './components/BlockOfficerClaimsTable';
@@ -18,9 +19,43 @@ import ResolutionsDocuments from './pages/ResolutionsDocuments';
 import SettingsUserGuide from './pages/SettingsUserGuide';
 
 const BlockOfficerDashboard = () => {
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activePage, setActivePage] = useState('dashboard');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Check authentication on component mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/block-officer/profile', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            setIsAuthenticated(true);
+          } else {
+            // Not authenticated, redirect to login
+            navigate('/auth');
+          }
+        } else {
+          // Not authenticated, redirect to login
+          navigate('/auth');
+        }
+      } catch (error) {
+        console.error('Auth check failed:', error);
+        navigate('/auth');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, [navigate]);
 
   useEffect(() => {
     // On desktop, sidebar should be open by default
@@ -141,6 +176,23 @@ const BlockOfficerDashboard = () => {
         );
     }
   };
+
+  // Show loading screen while checking authentication
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#044e2b] mx-auto mb-4"></div>
+          <p className="text-gray-600">Verifying authentication...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show dashboard only if authenticated
+  if (!isAuthenticated) {
+    return null; // Will redirect to login
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">

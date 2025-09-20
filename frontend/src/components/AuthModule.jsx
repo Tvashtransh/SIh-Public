@@ -16,6 +16,7 @@ import {
     Globe
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { Button } from './ui/button';
@@ -24,30 +25,57 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 
 // Validation schemas for different roles
-const userClaimantSchema = z.object({
-  identifier: z.string().min(1, 'Claim ID, Aadhaar, or Mobile is required'),
-  passwordOrOtp: z.string().min(1, 'Password or OTP is required')
+// User/Claimant: separate schemas for login vs register
+const userClaimantLoginSchema = z.object({
+  aadhaarNumber: z
+    .string()
+    .min(12, 'Aadhaar must be 12 digits')
+    .max(12, 'Aadhaar must be 12 digits')
+    .regex(/^\d{12}$/,'Aadhaar must be 12 digits'),
+  password: z.string().min(8, 'Password must be at least 8 characters')
+});
+
+const userClaimantRegisterSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  aadhaarNumber: z
+    .string()
+    .min(12, 'Aadhaar must be 12 digits')
+    .max(12, 'Aadhaar must be 12 digits')
+    .regex(/^\d{12}$/,'Aadhaar must be 12 digits'),
+  contactNumber: z
+    .string()
+    .min(10, 'Contact must be 10 digits')
+    .max(10, 'Contact must be 10 digits')
+    .regex(/^\d{10}$/,'Contact must be 10 digits'),
+  gender: z.enum(['Male','Female','Other'], { required_error: 'Gender is required' }),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  tribeCategory: z.enum(['ST','OTFD'], { required_error: 'Tribe category is required' }),
+  village: z.string().min(1, 'Village is required'),
+  // optional fields captured in UI but not strictly required by API
+  address: z.string().optional(),
+  gramPanchayat: z.string().optional(),
+  tehsil: z.string().optional(),
+  district: z.string().optional(),
+  // new required for Bhopal focus
+  tehsil: z.enum(['Berasia','Phanda'], { required_error: 'Tehsil is required' }),
+  gramPanchayat: z.string().min(1, 'Gram Panchayat is required'),
+  state: z.string().optional(),
 });
 
 const gramSabhaOfficerSchema = z.object({
   gramSabhaId: z.string().min(1, 'Gram Sabha ID is required'),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  villageName: z.string().min(1, 'Village name is required')
+  password: z.string().min(1, 'Password is required')
 });
 
 const blockOfficerSchema = z.object({
   blockId: z.string().min(1, 'Block ID is required'),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  district: z.string().min(1, 'District is required')
+  password: z.string().min(1, 'Password is required')
 });
 
 const districtOfficerSchema = z.object({
-  districtId: z.string().min(1, 'District ID is required'),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  department: z.string().min(1, 'Department is required')
+  districtForestOfficerId: z.string().min(1, 'District Forest Officer ID is required'),
+  password: z.string().min(1, 'Password is required')
 });
 
 const stateMinistryOfficerSchema = z.object({
@@ -74,12 +102,32 @@ const supportingOfficerSchema = z.object({
   stateAdminApproval: z.boolean().refine(val => val === true, 'State Admin approval is required')
 });
 
+// Whitelisted Gram Sabha Officer credentials
+// You can override this at runtime by setting window.__GS_CREDENTIALS__ = [{ gramSabhaId, password }]
+const GRAM_SABHA_CREDENTIALS = (typeof window !== 'undefined' && window.__GS_CREDENTIALS__) || [
+  { gramSabhaId: 'GS001', password: 'password123' },
+];
+
+// Whitelisted Subdivision Officer credentials for Bhopal (Phanda & Berasia)
+// Override at runtime via: window.__BLOCK_CREDENTIALS__ = [{ blockId, password, subdivision, district }]
+const BLOCK_OFFICER_CREDENTIALS = (typeof window !== 'undefined' && window.__BLOCK_CREDENTIALS__) || [
+  { blockId: 'PHN001', password: 'phandasubdivision123', subdivision: 'Phanda', district: 'Bhopal' },
+  { blockId: 'BRS001', password: 'berasiasubdivision123', subdivision: 'Berasia', district: 'Bhopal' },
+];
+
+// Whitelisted District Forest Officer credentials for Bhopal
+// You can override this at runtime by setting window.__DISTRICT_CREDENTIALS__ = [{ districtForestOfficerId, password }]
+const DISTRICT_OFFICER_CREDENTIALS = (typeof window !== 'undefined' && window.__DISTRICT_CREDENTIALS__) || [
+  { districtForestOfficerId: 'BHO001', password: 'bhopaldistrict123', district: 'Bhopal' },
+];
+
 const roles = [
   {
     id: 'user-claimant',
     name: 'User/Claimant',
     icon: User,
-    schema: userClaimantSchema,
+    // schema chosen dynamically based on authMode below
+    schema: undefined,
     description: 'Community members and forest rights claimants',
     color: 'bg-green-500'
   },
@@ -93,10 +141,10 @@ const roles = [
   },
   {
     id: 'block-officer',
-    name: 'Block Officer',
+    name: 'Subdivisional Officer',
     icon: Building,
     schema: blockOfficerSchema,
-    description: 'Block-level administrative officers',
+    description: 'Subdivision-level (Block) officers for district administration',
     color: 'bg-purple-500'
   },
   {
@@ -134,15 +182,21 @@ const roles = [
 ];
 
 const AuthModule = () => {
+  const navigate = useNavigate();
   const [activeRole, setActiveRole] = useState('user-claimant');
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
   const [isLoading, setIsLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [language, setLanguage] = useState('en');
+  const [tehsils, setTehsils] = useState([]);
+  const [gps, setGps] = useState([]);
+  const canRegister = activeRole === 'user-claimant';
 
   const activeRoleData = roles.find(role => role.id === activeRole);
-  const schema = activeRoleData?.schema;
+  const schema = activeRole === 'user-claimant'
+    ? (authMode === 'register' ? userClaimantRegisterSchema : userClaimantLoginSchema)
+    : activeRoleData?.schema;
 
   const {
     register,
@@ -158,7 +212,31 @@ const AuthModule = () => {
     reset();
     setSuccessMessage('');
     setErrorMessage('');
-  }, [activeRole, authMode, reset]);
+    // Force login mode for roles that cannot register
+    if (!canRegister && authMode === 'register') {
+      setAuthMode('login');
+    }
+  }, [activeRole, authMode, reset, canRegister]);
+
+  // Load Bhopal tehsils on mount
+  useEffect(() => {
+    (async()=>{
+      try {
+        const res = await fetch('/api/geo/bhopal/tehsils');
+        const body = await res.json();
+        setTehsils(body?.tehsils || []);
+      } catch {}
+    })();
+  }, []);
+
+  // Load GPs for selected tehsil during registration
+  useEffect(() => {
+    if (activeRole !== 'user-claimant' || authMode !== 'register') return;
+    const subscription = () => {
+      // react-hook-form does not expose value here; we rely on state via setValue when changed below
+    };
+    return subscription;
+  }, [activeRole, authMode]);
 
   const onSubmit = async (data) => {
     setIsLoading(true);
@@ -166,17 +244,214 @@ const AuthModule = () => {
     setSuccessMessage('');
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      if (activeRole === 'user-claimant' && authMode === 'login') {
+        const payload = {
+          aadhaarNumber: data.aadhaarNumber,
+          password: data.password
+        };
 
-      // Store in localStorage for demo
-      const storageKey = `${authMode}_${activeRole}`;
-      const existingData = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      existingData.push({ ...data, timestamp: new Date().toISOString() });
-      localStorage.setItem(storageKey, JSON.stringify(existingData));
+        const res = await fetch('/api/claimant/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload)
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 200 && body?.success) {
+          setSuccessMessage('Login successful!');
+          reset();
+          // Redirect claimant to community users dashboard
+          navigate('/communityUsersDashboard');
+        } else if (res.status === 401) {
+          setErrorMessage(body?.message || 'Invalid credentials');
+        } else if (res.status === 400) {
+          setErrorMessage(body?.message || 'Invalid input');
+        } else {
+          setErrorMessage(body?.message || 'Failed to login');
+        }
+      } else if (activeRole === 'user-claimant' && authMode === 'register') {
+        const payload = {
+          name: data.name,
+          aadhaarNumber: data.aadhaarNumber,
+          contactNumber: data.contactNumber,
+          gender: data.gender,
+          password: data.password,
+          email: data.email,
+          tribeCategory: data.tribeCategory,
+          village: data.village,
+          address: data.address,
+          gramPanchayat: data.gramPanchayat,
+          tehsil: data.tehsil,
+          district: data.district,
+          state: data.state
+        };
 
-      setSuccessMessage(`${authMode === 'login' ? 'Login' : 'Registration'} successful!`);
-      reset();
+        const res = await fetch('/api/claimant/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload)
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 201 && body?.success) {
+          setSuccessMessage('Registration successful!');
+          reset();
+        } else if (res.status === 409) {
+          setErrorMessage(body?.message || 'Aadhaar already registered');
+        } else if (res.status === 400) {
+          setErrorMessage(body?.message || 'Invalid input');
+        } else {
+          setErrorMessage(body?.message || 'Failed to register');
+        }
+      } else if (activeRole === 'gram-sabha-officer' && authMode === 'login') {
+        // Use real backend API for Gram Sabha authentication
+        const { gramSabhaId, password } = data;
+        
+        try {
+          setIsLoading(true);
+          setErrorMessage('');
+          setSuccessMessage('');
+          
+          const response = await fetch('/api/gs/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            credentials: 'include',
+            body: JSON.stringify({ gramSabhaId, password }),
+          });
+          
+          const result = await response.json();
+          
+          if (response.ok && result.success) {
+            setSuccessMessage('Login successful!');
+            reset();
+            setTimeout(() => {
+              navigate('/gram-sabha-dashboard');
+            }, 1000);
+          } else {
+            setErrorMessage(result.message || 'Invalid Gram Sabha ID or password');
+          }
+        } catch (error) {
+          console.error('Gram Sabha login error:', error);
+          setErrorMessage('Login failed. Please try again.');
+        } finally {
+          setIsLoading(false);
+        }
+      } else if (activeRole === 'block-officer' && authMode === 'login') {
+        // Block Officer authentication - call backend API
+        const { blockId, password } = data;
+        const normalizedId = (blockId || '').toString().trim().toUpperCase();
+        const normalizedPass = (password || '').toString();
+
+        const AVAILABLE_BLOCK_CREDS = (typeof window !== 'undefined' && window.__BLOCK_CREDENTIALS__ && Array.isArray(window.__BLOCK_CREDENTIALS__) && window.__BLOCK_CREDENTIALS__.length > 0)
+          ? window.__BLOCK_CREDENTIALS__
+          : BLOCK_OFFICER_CREDENTIALS;
+
+        console.log('Block Officer Login attempt:', { blockId: normalizedId, password: normalizedPass });
+        console.log('Available Block credentials:', AVAILABLE_BLOCK_CREDS);
+
+        const match = AVAILABLE_BLOCK_CREDS.find((c) => {
+          const cid = (c.blockId || '').toString().trim().toUpperCase();
+          const cpass = (c.password || '').toString();
+          return cid === normalizedId && cpass === normalizedPass;
+        });
+
+        console.log('Block Officer Match found:', match);
+
+        if (match) {
+          // Call backend API for block officer login
+          try {
+            const response = await fetch('http://localhost:8000/api/block-officer/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              credentials: 'include',
+              body: JSON.stringify({
+                officerId: normalizedId,
+                password: normalizedPass
+              })
+            });
+
+            const result = await response.json();
+            
+            if (response.ok && result.success) {
+              setSuccessMessage(`Login successful! Welcome to ${match.district} Block Officer Dashboard`);
+              reset();
+              setTimeout(() => {
+                navigate('/block-officer-dashboard');
+              }, 1000);
+            } else {
+              setErrorMessage(result.message || 'Invalid Block Officer ID or password');
+            }
+          } catch (error) {
+            console.error('Block Officer login error:', error);
+            setErrorMessage('Network error. Please try again.');
+          }
+        } else {
+          setErrorMessage('Invalid Block Officer ID or password');
+        }
+      } else if (activeRole === 'district-officer' && authMode === 'login') {
+        // Validate against whitelist for Indore District Forest Officers
+        const { districtForestOfficerId, password } = data;
+        const normalizedId = (districtForestOfficerId || '').toString().trim().toUpperCase();
+        const normalizedPass = (password || '').toString();
+
+        const AVAILABLE_DISTRICT_CREDS = (typeof window !== 'undefined' && window.__DISTRICT_CREDENTIALS__ && Array.isArray(window.__DISTRICT_CREDENTIALS__) && window.__DISTRICT_CREDENTIALS__.length > 0)
+          ? window.__DISTRICT_CREDENTIALS__
+          : DISTRICT_OFFICER_CREDENTIALS;
+
+        console.log('District Officer Login attempt:', { districtForestOfficerId: normalizedId, password: normalizedPass });
+        console.log('Available District credentials:', AVAILABLE_DISTRICT_CREDS);
+
+        const match = AVAILABLE_DISTRICT_CREDS.find((c) => {
+          const cid = (c.districtForestOfficerId || '').toString().trim().toUpperCase();
+          const cpass = (c.password || '').toString();
+          return cid === normalizedId && cpass === normalizedPass;
+        });
+
+        console.log('District Officer Match found:', match);
+
+        if (match) {
+          // Call backend API for district officer login
+          try {
+            const response = await fetch('http://localhost:8000/api/district/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              credentials: 'include',
+              body: JSON.stringify({
+                officerId: normalizedId,
+                password: normalizedPass
+              })
+            });
+
+            const result = await response.json();
+            
+            if (response.ok && result.success) {
+              setSuccessMessage(`Login successful! Welcome to ${match.district} District Forest Officer Dashboard`);
+              reset();
+              setTimeout(() => {
+                navigate('/district-officer-dashboard');
+              }, 1000);
+            } else {
+              setErrorMessage(result.message || 'Invalid District Forest Officer ID or password');
+            }
+          } catch (error) {
+            console.error('District Officer login error:', error);
+            setErrorMessage('Network error. Please try again.');
+          }
+        } else {
+          setErrorMessage('Invalid District Forest Officer ID or password');
+        }
+      } else {
+        // fallback demo behaviour for other roles or login
+        await new Promise(resolve => setTimeout(resolve, 800));
+        setSuccessMessage(`${authMode === 'login' ? 'Login' : 'Registration'} successful!`);
+        reset();
+      }
     } catch (error) {
       setErrorMessage('An error occurred. Please try again.');
     } finally {
@@ -188,38 +463,145 @@ const AuthModule = () => {
     switch (activeRole) {
       case 'user-claimant':
         return (
-          <>
-            <div className="space-y-2">
-              <Label htmlFor="identifier">Claim ID / Aadhaar / Mobile</Label>
-              <Input
-                id="identifier"
-                placeholder="Enter claim ID, Aadhaar, or mobile number"
-                {...register('identifier')}
-                className={errors.identifier ? 'border-red-500' : ''}
-              />
-              {errors.identifier && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.identifier.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="passwordOrOtp">Password / OTP</Label>
-              <Input
-                id="passwordOrOtp"
-                placeholder="Enter password or OTP"
-                {...register('passwordOrOtp')}
-                className={errors.passwordOrOtp ? 'border-red-500' : ''}
-              />
-              {errors.passwordOrOtp && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.passwordOrOtp.message}
-                </p>
-              )}
-            </div>
-          </>
+          authMode === 'login' ? (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="aadhaarNumber">Aadhaar Number</Label>
+                <Input
+                  id="aadhaarNumber"
+                  placeholder="12-digit Aadhaar"
+                  {...register('aadhaarNumber')}
+                  className={errors.aadhaarNumber ? 'border-red-500' : ''}
+                />
+                {errors.aadhaarNumber && (
+                  <p className="text-sm text-red-500 flex items-center gap-1">
+                    <AlertCircle size={14} />
+                    {errors.aadhaarNumber.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter password"
+                  {...register('password')}
+                  className={errors.password ? 'border-red-500' : ''}
+                />
+                {errors.password && (
+                  <p className="text-sm text-red-500 flex items-center gap-1">
+                    <AlertCircle size={14} />
+                    {errors.password.message}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input id="name" placeholder="Enter full name" {...register('name')} className={errors.name ? 'border-red-500' : ''} />
+                  {errors.name && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.name.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="aadhaarNumber">Aadhaar Number</Label>
+                  <Input id="aadhaarNumber" placeholder="12-digit Aadhaar" {...register('aadhaarNumber')} className={errors.aadhaarNumber ? 'border-red-500' : ''} />
+                  {errors.aadhaarNumber && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.aadhaarNumber.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contactNumber">Contact Number</Label>
+                  <Input id="contactNumber" placeholder="10-digit mobile" {...register('contactNumber')} className={errors.contactNumber ? 'border-red-500' : ''} />
+                  {errors.contactNumber && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.contactNumber.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="gender">Gender</Label>
+                  <select id="gender" {...register('gender')} className={`w-full border rounded-md h-10 px-3 ${errors.gender ? 'border-red-500' : ''}`}>
+                    <option value="">Select gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  {errors.gender && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.gender.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" placeholder="name@example.com" {...register('email')} className={errors.email ? 'border-red-500' : ''} />
+                  {errors.email && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.email.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input id="password" type="password" placeholder="Create password" {...register('password')} className={errors.password ? 'border-red-500' : ''} />
+                  {errors.password && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.password.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tribeCategory">Tribe Category</Label>
+                  <select id="tribeCategory" {...register('tribeCategory')} className={`w-full border rounded-md h-10 px-3 ${errors.tribeCategory ? 'border-red-500' : ''}`}>
+                    <option value="">Select category</option>
+                    <option value="ST">ST</option>
+                    <option value="OTFD">OTFD</option>
+                  </select>
+                  {errors.tribeCategory && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.tribeCategory.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="village">Village</Label>
+                  <Input id="village" placeholder="Village" {...register('village')} className={errors.village ? 'border-red-500' : ''} />
+                  {errors.village && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.village.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="address">Address</Label>
+                  <Input id="address" placeholder="Address" {...register('address')} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tehsil">Tehsil</Label>
+                  <select
+                    id="tehsil"
+                    {...register('tehsil')}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setValue('tehsil', val, { shouldValidate: true });
+                      setGps([]);
+                      try {
+                        const res = await fetch(`/api/geo/bhopal/gps?tehsil=${encodeURIComponent(val)}`);
+                        const body = await res.json();
+                        setGps(body?.items || []);
+                      } catch {}
+                    }}
+                    className={`w-full border rounded-md h-10 px-3 ${errors.tehsil ? 'border-red-500' : ''}`}
+                  >
+                    <option value="">Select tehsil (Bhopal)</option>
+                    {tehsils.map(t => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  {errors.tehsil && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.tehsil.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="gramPanchayat">Gram Panchayat</Label>
+                  <select
+                    id="gramPanchayat"
+                    {...register('gramPanchayat')}
+                    className={`w-full border rounded-md h-10 px-3 ${errors.gramPanchayat ? 'border-red-500' : ''}`}
+                  >
+                    <option value="">Select Gram Panchayat</option>
+                    {gps.map(g => (
+                      <option key={g.gpCode} value={g.gpName}>{g.gpName}</option>
+                    ))}
+                  </select>
+                  {errors.gramPanchayat && (<p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle size={14} />{errors.gramPanchayat.message}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="district">District</Label>
+                  <Input id="district" placeholder="District" defaultValue="Bhopal" {...register('district')} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="state">State</Label>
+                  <Input id="state" placeholder="State" {...register('state')} />
+                </div>
+              </div>
+            </>
+          )
         );
 
       case 'gram-sabha-officer':
@@ -237,37 +619,6 @@ const AuthModule = () => {
                 <p className="text-sm text-red-500 flex items-center gap-1">
                   <AlertCircle size={14} />
                   {errors.gramSabhaId.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="villageName">Village Name</Label>
-              <Input
-                id="villageName"
-                placeholder="Enter village name"
-                {...register('villageName')}
-                className={errors.villageName ? 'border-red-500' : ''}
-              />
-              {errors.villageName && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.villageName.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="officer@gramsabha.gov.in"
-                {...register('email')}
-                className={errors.email ? 'border-red-500' : ''}
-              />
-              {errors.email && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.email.message}
                 </p>
               )}
             </div>
@@ -294,10 +645,10 @@ const AuthModule = () => {
         return (
           <>
             <div className="space-y-2">
-              <Label htmlFor="blockId">Block ID</Label>
+              <Label htmlFor="blockId">Subdivision Officer ID</Label>
               <Input
                 id="blockId"
-                placeholder="Enter block ID"
+                placeholder="Enter Subdivision ID (e.g., PHN001, BRS001)"
                 {...register('blockId')}
                 className={errors.blockId ? 'border-red-500' : ''}
               />
@@ -309,37 +660,6 @@ const AuthModule = () => {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="district">District</Label>
-              <Input
-                id="district"
-                placeholder="Enter district name"
-                {...register('district')}
-                className={errors.district ? 'border-red-500' : ''}
-              />
-              {errors.district && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.district.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="officer@block.gov.in"
-                {...register('email')}
-                className={errors.email ? 'border-red-500' : ''}
-              />
-              {errors.email && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
@@ -354,6 +674,11 @@ const AuthModule = () => {
                   {errors.password.message}
                 </p>
               )}
+            </div>
+            <div className="text-xs text-gray-600 bg-blue-50 p-3 rounded-md">
+              <strong>Available Bhopal Subdivision Officers:</strong><br/>
+              • Phanda: PHN001 / phandasubdivision123<br/>
+              • Berasia: BRS001 / berasiasubdivision123
             </div>
           </>
         );
@@ -362,48 +687,17 @@ const AuthModule = () => {
         return (
           <>
             <div className="space-y-2">
-              <Label htmlFor="districtId">District ID</Label>
+              <Label htmlFor="districtForestOfficerId">District Forest Officer ID</Label>
               <Input
-                id="districtId"
-                placeholder="Enter district ID"
-                {...register('districtId')}
-                className={errors.districtId ? 'border-red-500' : ''}
+                id="districtForestOfficerId"
+                placeholder="Enter District Forest Officer ID (e.g., BHO001)"
+                {...register('districtForestOfficerId')}
+                className={errors.districtForestOfficerId ? 'border-red-500' : ''}
               />
-              {errors.districtId && (
+              {errors.districtForestOfficerId && (
                 <p className="text-sm text-red-500 flex items-center gap-1">
                   <AlertCircle size={14} />
-                  {errors.districtId.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="department">Department</Label>
-              <Input
-                id="department"
-                placeholder="Enter department"
-                {...register('department')}
-                className={errors.department ? 'border-red-500' : ''}
-              />
-              {errors.department && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.department.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="officer@district.gov.in"
-                {...register('email')}
-                className={errors.email ? 'border-red-500' : ''}
-              />
-              {errors.email && (
-                <p className="text-sm text-red-500 flex items-center gap-1">
-                  <AlertCircle size={14} />
-                  {errors.email.message}
+                  {errors.districtForestOfficerId.message}
                 </p>
               )}
             </div>
@@ -422,6 +716,10 @@ const AuthModule = () => {
                   {errors.password.message}
                 </p>
               )}
+            </div>
+            <div className="text-xs text-gray-600 bg-green-50 p-3 rounded-md">
+              <strong>Available Bhopal District Forest Officers:</strong><br/>
+              • District Officer: BHO001 / bhopaldistrict123
             </div>
           </>
         );
@@ -796,16 +1094,18 @@ const AuthModule = () => {
                 >
                   Login
                 </button>
-                <button
-                  onClick={() => setAuthMode('register')}
-                  className={`px-8 py-3 rounded-md font-medium transition-all ${
-                    authMode === 'register'
-                      ? 'bg-[#044e2b] text-[#d4c5a9] shadow-md border-2 border-[#d4c5a9]/50'
-                      : 'bg-white text-[#044e2b] hover:bg-[#d4c5a9]/20 hover:text-[#044e2b] border-2 border-[#d4c5a9]/30 hover:border-[#d4c5a9]/50'
-                  }`}
-                >
-                  Register
-                </button>
+                {canRegister && (
+                  <button
+                    onClick={() => setAuthMode('register')}
+                    className={`px-8 py-3 rounded-md font-medium transition-all ${
+                      authMode === 'register'
+                        ? 'bg-[#044e2b] text-[#d4c5a9] shadow-md border-2 border-[#d4c5a9]/50'
+                        : 'bg-white text-[#044e2b] hover:bg-[#d4c5a9]/20 hover:text-[#044e2b] border-2 border-[#d4c5a9]/30 hover:border-[#d4c5a9]/50'
+                    }`}
+                  >
+                    Register
+                  </button>
+                )}
               </div>
             </div>
           </div>

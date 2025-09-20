@@ -11,52 +11,53 @@ import {
     PieChart,
     TrendingUp
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const ApprovedByDistrict = () => {
   const [selectedTimeframe, setSelectedTimeframe] = useState('month');
   const [selectedClaim, setSelectedClaim] = useState(null);
+  const [approvedClaims, setApprovedClaims] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const approvedClaims = [
-    {
-      id: 'FRA-2024-001',
-      claimantName: 'Rajesh Kumar',
-      village: 'Banjara Tola',
-      block: 'Block A',
-      area: '2.5 hectares',
-      approvedDate: '2024-01-25',
-      approvalType: 'individual',
-      documents: ['approval_letter.pdf', 'land_certificate.pdf'],
-      status: 'approved'
-    },
-    {
-      id: 'FRA-2024-002',
-      claimantName: 'Meera Bai',
-      village: 'Gondpura',
-      block: 'Block B',
-      area: '1.8 hectares',
-      approvedDate: '2024-01-28',
-      approvalType: 'community',
-      documents: ['community_approval.pdf', 'land_rights.pdf'],
-      status: 'approved'
-    },
-    {
-      id: 'FRA-2024-003',
-      claimantName: 'Suresh Singh',
-      village: 'Baiga Colony',
-      block: 'Block C',
-      area: '3.2 hectares',
-      approvedDate: '2024-02-01',
-      approvalType: 'individual',
-      documents: ['approval_certificate.pdf', 'land_deed.pdf'],
-      status: 'approved'
-    }
-  ];
+  // Fetch real approved claims data
+  useEffect(() => {
+    const fetchApprovedClaims = async () => {
+      try {
+        const response = await fetch('http://localhost:8000/api/district/claims', {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            // Filter only approved claims (Title Granted)
+            const approved = data.claims.filter(claim => claim.status === 'Title Granted');
+            setApprovedClaims(approved);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching approved claims:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
+    fetchApprovedClaims();
+  }, []);
+
+  // Calculate real approval stats
   const approvalStats = {
-    totalApproved: 156,
-    thisMonth: 23,
-    thisYear: 89,
+    totalApproved: approvedClaims.length,
+    thisMonth: approvedClaims.filter(claim => {
+      const approvedDate = new Date(claim.workflow?.districtOfficer?.actionDate);
+      const now = new Date();
+      return approvedDate.getMonth() === now.getMonth() && approvedDate.getFullYear() === now.getFullYear();
+    }).length,
+    thisYear: approvedClaims.filter(claim => {
+      const approvedDate = new Date(claim.workflow?.districtOfficer?.actionDate);
+      const now = new Date();
+      return approvedDate.getFullYear() === now.getFullYear();
+    }).length,
     averageProcessingTime: '45 days',
     successRate: '94%'
   };
